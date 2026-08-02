@@ -12,7 +12,8 @@ const componentAllowlist: Record<string, () => Promise<any>> = {
   'dashboard.index': () => import('@/views/admin/dashboard/index.vue'),
   'staff.index': () => import('@/views/admin/staff/index.vue'),
   'roles.index': () => import('@/views/admin/roles/index.vue'),
-  'permissions.index': () => import('@/views/admin/permissions/index.vue')
+  'permissions.index': () => import('@/views/admin/permissions/index.vue'),
+  'members.index': () => import('@/views/admin/members/index.vue')
 }
 
 export interface PermissionState {
