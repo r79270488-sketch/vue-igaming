@@ -29,14 +29,18 @@ router.onError((error, to) => {
   }
 })
 
+const dynamicRouteNames = new Set<string | symbol>()
+
+export const registerDynamicRoute = (route: RouteRecordRaw): void => {
+  if (route.name) dynamicRouteNames.add(route.name)
+  router.addRoute(route)
+}
+
 export const resetRouter = (): void => {
-  const resetWhiteNameList = ['Redirect', 'RedirectRoot', 'Login', 'NoFound', 'Home']
-  router.getRoutes().forEach((route) => {
-    const { name } = route
-    if (name && !resetWhiteNameList.includes(name as string)) {
-      router.hasRoute(name) && router.removeRoute(name)
-    }
+  dynamicRouteNames.forEach((name) => {
+    if (router.hasRoute(name)) router.removeRoute(name)
   })
+  dynamicRouteNames.clear()
 }
 
 export const setupRouter = (app: App<Element>) => {

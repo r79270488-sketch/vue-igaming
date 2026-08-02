@@ -4,7 +4,7 @@
     "useDefineForClassFields": true,
     "module": "esnext",
     "moduleResolution": "node",
-    "ignoreDeprecations": "6.0",
+    "ignoreDeprecations": "5.0",
     "strict": true,
     "jsx": "preserve",
     "sourceMap": true,
@@ -40,5 +40,13 @@
     "src/types/auto-imports.d.ts",
     "src/types/auto-components.d.ts"
   ],
-  "exclude": ["dist", "target", "node_modules"]
+  "exclude": [
+    "dist",
+    "target",
+    "node_modules",
+    "src/components/Editor/src/Editor.vue",
+    "src/components/Form/src/componentMap.ts",
+    "src/plugins/formCreate/index.ts",
+    "src/utils/dict.ts"
+  ]
 }

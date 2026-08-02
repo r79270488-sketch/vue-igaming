@@ -9,3 +9,6 @@ auto-*.d.ts
 .history
 output/
 .playwright-cli/
+vite-dev.log
+vite-dev.pid
+*.pid

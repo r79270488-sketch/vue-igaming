@@ -1,63 +1,43 @@
-import router from './router'
-import type { RouteRecordRaw } from 'vue-router'
+import router, { registerDynamicRoute } from './router'
 import { isRelogin } from '@/config/axios/service'
 import { getAccessToken } from '@/utils/auth'
 import { useTitle } from '@/hooks/web/useTitle'
 import { useNProgress } from '@/hooks/web/useNProgress'
 import { usePageLoading } from '@/hooks/web/usePageLoading'
-import { useDictStoreWithOut } from '@/store/modules/dict'
 import { useUserStoreWithOut } from '@/store/modules/user'
 import { usePermissionStoreWithOut } from '@/store/modules/permission'
-import { parseRouteLocation } from '@/utils/routeParams'
+import { safeRedirect } from '@/utils/safeRedirect'
 
 const { start, done } = useNProgress()
-
 const { loadStart, loadDone } = usePageLoading()
 
-// 路由不重定向白名单
-const whiteList = [
-  '/login',
-  '/social-login',
-  '/auth-redirect',
-  '/bind',
-  '/register',
-  '/oauthLogin/gitee'
-]
+const whiteList = ['/login']
 
-// 路由加载前
-router.beforeEach(async (to, from, next) => {
+router.beforeEach(async (to, _from, next) => {
   start()
   loadStart()
   if (getAccessToken()) {
     if (to.path === '/login') {
-      next({ path: '/' })
+      next({ path: '/admin' })
     } else {
-      const dictStore = useDictStoreWithOut()
       const userStore = useUserStoreWithOut()
       const permissionStore = usePermissionStoreWithOut()
-      // 异步加载字典
-      // 另外，间接 issue：https://gitee.com/yudaocode/yudao-ui-admin-vue3/issues/ID9FLI
-      if (!dictStore.getIsSetDict) {
-        dictStore.setDictMap().then()
-      }
       if (!userStore.getIsSetUser) {
         isRelogin.show = true
-        await userStore.setUserInfoAction()
+        try {
+          await userStore.setUserInfoAction()
+        } catch {
+          isRelogin.show = false
+          next('/login')
+          return
+        }
         isRelogin.show = false
-        // 后端过滤菜单
         await permissionStore.generateRoutes()
         permissionStore.getAddRouters.forEach((route) => {
-          router.addRoute(route as unknown as RouteRecordRaw) // 动态添加可访问路由表
+          registerDynamicRoute(route as never)
         })
-        const redirectPath = from.query.redirect
-        // 修复跳转时不带参数的问题
-        const redirect = typeof redirectPath === 'string' ? redirectPath : to.fullPath
-        const redirectLocation = parseRouteLocation(redirect)
-        const nextData =
-          to.fullPath === redirect
-            ? { ...to, replace: true }
-            : { ...redirectLocation, replace: true }
-        next(nextData)
+        const redirect = safeRedirect(to.query.redirect, to.fullPath)
+        next({ ...to, path: redirect, replace: true })
       } else {
         next()
       }
@@ -66,13 +46,13 @@ router.beforeEach(async (to, from, next) => {
     if (whiteList.indexOf(to.path) !== -1) {
       next()
     } else {
-      next(`/login?redirect=${encodeURIComponent(to.fullPath)}`) // 否则全部重定向到登录页
+      next(`/login?redirect=${encodeURIComponent(to.fullPath)}`)
     }
   }
 })
 
 router.afterEach((to) => {
   useTitle(to?.meta?.title as string)
-  done() // 结束Progress
+  done()
   loadDone()
 })

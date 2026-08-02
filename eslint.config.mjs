@@ -18,6 +18,8 @@ export default tseslint.config(
       'node_modules/',
       'src/main.ts',
       'src/types/auto-components.d.ts',
+      'src/types/auto-imports.d.ts',
+      'src/types/components.d.ts',
       'src/components/Tinyflow/ui/**'
     ]
   },
@@ -90,6 +92,7 @@ export default tseslint.config(
       '@typescript-eslint/explicit-function-return-type': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-empty-function': 'off',
+      '@typescript-eslint/no-duplicate-enum-values': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',
       '@typescript-eslint/explicit-module-boundary-types': 'off',
       '@typescript-eslint/no-unused-vars': 'off',

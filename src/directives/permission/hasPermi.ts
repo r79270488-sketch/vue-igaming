@@ -1,7 +1,9 @@
 import type { App } from 'vue'
 import { useUserStore } from '@/store/modules/user'
+import { hasPermissionValue } from '@/utils/access'
+import { i18n } from '@/plugins/vueI18n'
 
-const { t } = useI18n() // 国际化
+const translate = (key: string, fallback: string) => i18n ? String((i18n.global.t as any)(key)) : fallback
 
 /** 判断权限的指令 directive */
 export function hasPermi(app: App<Element>) {
@@ -15,17 +17,11 @@ export function hasPermi(app: App<Element>) {
         el.parentNode && el.parentNode.removeChild(el)
       }
     } else {
-      throw new Error(t('permission.hasPermission'))
+      throw new Error(translate('permission.hasPermission', 'Please set the operation permission label value'))
     }
   })
 }
 
 /** 判断权限的方法 function */
-const userStore = useUserStore()
-const all_permission = '*:*:*'
-export const hasPermission = (permission: string[]) => {
-  return (
-    userStore.permissions.has(all_permission) ||
-    permission.some((permission) => userStore.permissions.has(permission))
-  )
-}
+export const hasPermission = (permissions: readonly string[]) =>
+  hasPermissionValue(useUserStore().permissions, permissions)

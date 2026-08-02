@@ -1,67 +1,23 @@
 <template>
-  <!-- TODO @芋艿：可优化，对标 vben 版本 -->
-  <div class="flex">
-    <el-card class="user w-1/3" shadow="hover">
+  <div class="profile-container">
+    <el-card>
       <template #header>
-        <div class="card-header">
-          <span>{{ t('profile.user.title') }}</span>
-        </div>
+        <span>Profile</span>
       </template>
-      <ProfileUser ref="profileUserRef" />
-    </el-card>
-    <el-card class="user ml-3 w-2/3" shadow="hover">
-      <div>
-        <el-tabs v-model="activeName" class="profile-tabs" style="height: 400px" tab-position="top">
-          <el-tab-pane :label="t('profile.info.basicInfo')" name="basicInfo">
-            <BasicInfo @success="handleBasicInfoSuccess" />
-          </el-tab-pane>
-          <el-tab-pane :label="t('profile.info.resetPwd')" name="resetPwd">
-            <ResetPwd />
-          </el-tab-pane>
-          <el-tab-pane :label="t('profile.info.userSocial')" name="userSocial">
-            <UserSocial v-model:activeName="activeName" />
-          </el-tab-pane>
-        </el-tabs>
-      </div>
+      <el-descriptions :column="1" border>
+        <el-descriptions-item label="Name">{{ user?.name }}</el-descriptions-item>
+        <el-descriptions-item label="Email">{{ user?.email }}</el-descriptions-item>
+        <el-descriptions-item label="Status">{{ user?.status }}</el-descriptions-item>
+        <el-descriptions-item label="Last Login">{{ user?.last_login_at || 'Never' }}</el-descriptions-item>
+      </el-descriptions>
     </el-card>
   </div>
 </template>
-<script lang="ts" setup>
-import { BasicInfo, ProfileUser, ResetPwd, UserSocial } from './components'
 
-const { t } = useI18n()
-defineOptions({ name: 'Profile' })
-const activeName = ref('basicInfo')
-const profileUserRef = ref()
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useUserStore } from '@/store/modules/user'
 
-// 处理基本信息更新成功
-const handleBasicInfoSuccess = async () => {
-  await profileUserRef.value?.refresh()
-}
+const userStore = useUserStore()
+const user = computed(() => userStore.getUser)
 </script>
-<style scoped>
-.user {
-  max-height: 960px;
-  padding: 15px 20px 20px;
-}
-
-.card-header {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-:deep(.el-card .el-card__header, .el-card .el-card__body) {
-  padding: 15px !important;
-}
-
-.profile-tabs > .el-tabs__content {
-  padding: 32px;
-  font-weight: 600;
-  color: #6b778c;
-}
-
-.el-tabs--left .el-tabs__content {
-  height: 100%;
-}
-</style>

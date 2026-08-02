@@ -2,10 +2,18 @@ import { defineStore } from 'pinia'
 import { store } from '@/store'
 import { cloneDeep } from 'lodash-es'
 import remainingRouter from '@/router/modules/remaining'
-import { flatMultiLevelRoutes, generateRoute } from '@/utils/routerHelper'
+import { flatMultiLevelRoutes } from '@/utils/routerHelper'
 import { CACHE_KEY, useCache } from '@/hooks/web/useCache'
+import type { NavigationItem } from '@/api/admin/types'
 
 const { wsCache } = useCache()
+
+const componentAllowlist: Record<string, () => Promise<any>> = {
+  'dashboard.index': () => import('@/views/admin/dashboard/index.vue'),
+  'staff.index': () => import('@/views/admin/staff/index.vue'),
+  'roles.index': () => import('@/views/admin/roles/index.vue'),
+  'permissions.index': () => import('@/views/admin/permissions/index.vue')
+}
 
 export interface PermissionState {
   routers: AppRouteRecordRaw[]
@@ -38,29 +46,39 @@ export const usePermissionStore = defineStore('permission', {
   actions: {
     async generateRoutes(): Promise<unknown> {
       return new Promise<void>(async (resolve) => {
-        // 获得菜单列表，它在登录的时候，setUserInfoAction 方法中已经进行获取
-        let res: AppCustomRouteRecordRaw[] = []
-        const roleRouters = wsCache.get(CACHE_KEY.ROLE_ROUTERS)
-        if (roleRouters) {
-          res = roleRouters as AppCustomRouteRecordRaw[]
+        let navItems = wsCache.get(CACHE_KEY.ROLE_ROUTERS) as NavigationItem[] | null
+        if (!navItems || !Array.isArray(navItems)) {
+          navItems = []
         }
-        const routerMap: AppRouteRecordRaw[] = generateRoute(res)
-        // 动态路由，404一定要放到最后面
-        // preschooler：vue-router@4以后已支持静态404路由，此处可不再追加
-        this.addRouters = routerMap.concat([
+
+        const adminRoutes = convertNavigationToRoutes(navItems, '/admin')
+
+        const layoutComponent = () => import('@/layout/Layout.vue')
+
+        const processedRoutes: AppRouteRecordRaw[] = [
+          {
+            path: '/admin',
+            component: layoutComponent,
+            redirect: adminRoutes[0]?.path || '/403',
+            name: 'AdminLayout',
+            meta: {
+              title: 'Admin',
+              hidden: true
+            },
+            children: adminRoutes as any
+          }
+        ]
+
+        this.addRouters = processedRoutes.concat([
           {
             path: '/:path(.*)*',
-            // redirect: '/404',
             component: () => import('@/views/Error/404.vue'),
             name: '404Page',
-            meta: {
-              hidden: true,
-              breadcrumb: false
-            }
+            meta: { hidden: true, breadcrumb: false }
           }
         ])
-        // 渲染菜单的所有路由
-        this.routers = cloneDeep(remainingRouter).concat(routerMap)
+
+        this.routers = cloneDeep(remainingRouter).concat(processedRoutes)
         resolve()
       })
     },
@@ -69,10 +87,46 @@ export const usePermissionStore = defineStore('permission', {
     },
     setMenuRootPath(path: string): void {
       this.menuRootPath = path
+    },
+    resetState(): void {
+      this.routers = []
+      this.addRouters = []
+      this.menuTabRouters = []
+      this.menuRootPath = ''
     }
   },
   persist: false
 })
+
+export function convertNavigationToRoutes(items: NavigationItem[], basePath: string): AppRouteRecordRaw[] {
+  return items.flatMap((item) => {
+    if (!item.path?.startsWith('/') || item.path.startsWith('//')) return []
+    const routePath = basePath + item.path
+    const componentLoader = item.component ? componentAllowlist[item.component] : undefined
+    const children = convertNavigationToRoutes(item.children || [], routePath)
+    if (!componentLoader && children.length === 0) return []
+
+    const route: AppRouteRecordRaw = {
+      path: routePath,
+      component: componentLoader,
+      name: item.key || '',
+      meta: {
+        title: item.title,
+        icon: item.icon,
+        alwaysShow: item.children && item.children.length > 0 ? true : undefined,
+        hidden: false,
+        permission: item.permission || undefined
+      }
+    }
+
+    if (children.length > 0) {
+      route.children = children
+      route.redirect = children[0].path
+    }
+
+    return route
+  })
+}
 
 export const usePermissionStoreWithOut = () => {
   return usePermissionStore(store)
