@@ -98,7 +98,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { ElMessage } from 'element-plus'
 import {
@@ -121,6 +121,7 @@ const submitting = ref(false)
 const formRef = ref<FormInstance>()
 let memberId = 0
 let bankId = 0
+const activeMemberId = ref<number | null>(null)
 
 const stored = reactive({
   account_number_masked: '',
@@ -147,12 +148,22 @@ const form = reactive({
 
 const fieldErrors = reactive<Record<string, string>>({})
 
-const rules: FormRules = {
+const rules = computed<FormRules>(() => ({
   bank_code: [{ required: true, message: 'Bank code is required', trigger: 'blur' }],
   bank_name: [{ required: true, message: 'Bank name is required', trigger: 'blur' }],
-  account_number: [{ min: 4, max: 100, message: '4 to 100 characters', trigger: 'blur' }],
-  account_holder_name: [{ min: 2, max: 150, message: '2 to 150 characters', trigger: 'blur' }]
-}
+  account_number: isEdit.value
+    ? [{ min: 4, max: 100, message: '4 to 100 characters', trigger: 'blur' }]
+    : [
+        { required: true, message: 'Account number is required', trigger: 'blur' },
+        { min: 4, max: 100, message: '4 to 100 characters', trigger: 'blur' }
+      ],
+  account_holder_name: isEdit.value
+    ? [{ min: 2, max: 150, message: '2 to 150 characters', trigger: 'blur' }]
+    : [
+        { required: true, message: 'Account holder name is required', trigger: 'blur' },
+        { min: 2, max: 150, message: '2 to 150 characters', trigger: 'blur' }
+      ]
+}))
 
 const clearField = (field: 'registered_phone' | 'branch_address' | 'administrative_note') => {
   if (cleared[field]) form[field] = ''
@@ -177,6 +188,7 @@ const resetForm = () => {
   stored.account_number_masked = ''
   stored.account_holder_name_masked = ''
   stored.registered_phone_masked = null
+  activeMemberId.value = null
 }
 
 const openCreate = (memberIdValue: number) => {
@@ -184,6 +196,7 @@ const openCreate = (memberIdValue: number) => {
   resetForm()
   isEdit.value = false
   memberId = memberIdValue
+  activeMemberId.value = memberIdValue
   bankId = 0
   formRef.value?.clearValidate()
   visible.value = true
@@ -194,6 +207,7 @@ const openEdit = (memberIdValue: number, bank: MemberBank) => {
   resetForm()
   isEdit.value = true
   memberId = memberIdValue
+  activeMemberId.value = memberIdValue
   bankId = bank.id
   form.bank_code = bank.bank_code
   form.bank_name = bank.bank_name
@@ -246,6 +260,10 @@ const submitForm = async () => {
   clearFieldErrors()
   await formRef.value.validate(async (valid) => {
     if (!valid || memberId === 0) return
+    if (activeMemberId.value !== null && memberId !== activeMemberId.value) {
+      handleClose()
+      return
+    }
     submitting.value = true
     try {
       if (isEdit.value && bankId !== 0) {
@@ -272,12 +290,24 @@ const submitForm = async () => {
 }
 
 const handleClose = () => {
+  visible.value = false
   clearFieldErrors()
   resetForm()
+  memberId = 0
+  bankId = 0
   formRef.value?.resetFields()
+}
+
+const setActiveMemberId = (id: number | null) => {
+  activeMemberId.value = id
+  if (id === null || (memberId !== 0 && memberId !== id)) {
+    if (visible.value) {
+      handleClose()
+    }
+  }
 }
 
 onBeforeUnmount(() => resetForm())
 
-defineExpose({ openCreate, openEdit })
+defineExpose({ openCreate, openEdit, handleClose, setActiveMemberId })
 </script>

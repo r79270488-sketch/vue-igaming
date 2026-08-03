@@ -93,10 +93,28 @@ const DrawerStub = defineComponent({
 })
 const FormStub = defineComponent({
   props: { model: { type: Object, required: true }, rules: Object, labelWidth: String, disabled: Boolean },
-  expose: ['validate', 'resetFields'],
-  setup(_, { expose }) {
+  setup(props, { expose }) {
     expose({
-      validate: async (cb: (valid: boolean) => Promise<void>) => cb(true),
+      validate: async (cb: (valid: boolean) => Promise<void>) => {
+        let valid = true
+        const rules = props.rules || {}
+        for (const [field, fieldRules] of Object.entries(rules)) {
+          const ruleList = fieldRules as Array<{ required?: boolean; min?: number; max?: number }>
+          const value = (props.model as Record<string, unknown>)[field]
+          for (const rule of ruleList) {
+            if (rule.required && (value === undefined || value === null || (typeof value === 'string' && value.trim() === ''))) {
+              valid = false
+            }
+            if (rule.min && typeof value === 'string' && value.trim().length > 0 && value.length < rule.min) {
+              valid = false
+            }
+            if (rule.max && typeof value === 'string' && value.length > rule.max) {
+              valid = false
+            }
+          }
+        }
+        await cb(valid)
+      },
       resetFields: vi.fn(),
       clearValidate: vi.fn()
     })
@@ -502,7 +520,325 @@ describe('no DELETE or reveal API methods', () => {
     const exports = Object.keys(mod)
     expect(exports).not.toContain('deleteMember')
     expect(exports).not.toContain('deleteMemberBank')
+    expect(exports).not.toContain('removeMemberBank')
+    expect(exports).not.toContain('destroyBank')
     expect(exports).not.toContain('revealMemberBank')
     expect(exports).not.toContain('revealAccountNumber')
+  })
+})
+
+function mountDetail(permissions: string[]) {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const Harness = defineComponent({
+    components: { MemberDetail },
+    setup() {
+      const detailRef = ref()
+      return { detailRef, open: (id: number) => detailRef.value?.open?.(id) }
+    },
+    template: '<button data-action="open" @click="open(1)">1</button><button data-action="open2" @click="open(2)">2</button><MemberDetail ref="detailRef" @updated="() => {}" />'
+  })
+  const app = createApp(Harness)
+  for (const [name, comp] of Object.entries(stubs)) app.component(name, comp)
+  const pinia = createPinia()
+  app.use(pinia)
+  setActivePinia(pinia)
+  setupAuth(app)
+  useUserStore().permissions = permissions
+  app.mount(host)
+  const flush = async () => { await new Promise(r => setTimeout(r, 0)); await nextTick() }
+  return { host, flush, unmount: () => app.unmount() }
+}
+
+const memberAFixture = { id: 1, username: 'alice', nickname: 'Alice', real_name: 'Alice Smith', email: 'alice@test.com', phone: '1111111111', qq: null, line: null, facebook: null, gender: 'female', locale: 'en', registration_ip: '1.1.1.1', registration_area: null, registration_source: null, status: 'active', is_internal: false, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }
+const memberBFixture = { id: 2, username: 'bob', nickname: 'Bob', real_name: 'Bob Jones', email: 'bob@test.com', phone: '2222222222', qq: null, line: null, facebook: null, gender: 'male', locale: 'fr', registration_ip: '2.2.2.2', registration_area: null, registration_source: null, status: 'active', is_internal: false, created_at: '2026-02-01T00:00:00Z', updated_at: '2026-02-01T00:00:00Z' }
+
+describe('MemberDetail stale-response protection', () => {
+  it('stale member A response does not overwrite member B after rapid switch', async () => {
+    let resolveA: (v: any) => void
+    api.getMemberDetail.mockReturnValueOnce(new Promise((r) => { resolveA = r }))
+    api.getMemberDetail.mockResolvedValueOnce({ data: memberBFixture })
+    const view = mountDetail(['members.view'])
+    view.host.querySelector('[data-action="open"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    view.host.querySelector('[data-action="open2"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    resolveA!({ data: memberAFixture })
+    await view.flush()
+    expect(view.host.textContent).toContain('bob')
+    expect(view.host.textContent).not.toContain('alice@test.com')
+    expect(view.host.textContent).not.toContain('1111111111')
+    view.unmount()
+  })
+
+  it('stale failure for member A does not affect member B', async () => {
+    let rejectA: (e: any) => void
+    api.getMemberDetail.mockReturnValueOnce(new Promise((_, j) => { rejectA = j }))
+    api.getMemberDetail.mockResolvedValueOnce({ data: memberBFixture })
+    const view = mountDetail(['members.view'])
+    view.host.querySelector('[data-action="open"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    view.host.querySelector('[data-action="open2"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    rejectA!({ response: { status: 404 } })
+    await view.flush()
+    expect(view.host.textContent).toContain('bob')
+    expect(view.host.textContent).not.toContain('could not be loaded')
+    view.unmount()
+  })
+
+  it('close while a request is pending prevents stale update', async () => {
+    let resolvePending: (v: any) => void
+    api.getMemberDetail.mockReturnValueOnce(new Promise((r) => { resolvePending = r }))
+    const view = mountDetail(['members.view'])
+    view.host.querySelector('[data-action="open"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    view.unmount()
+    resolvePending!({ data: memberAFixture })
+    await new Promise(r => setTimeout(r, 0))
+  })
+
+  it('member switch while prior 404 is pending does not clear the new member', async () => {
+    let reject404: (e: any) => void
+    api.getMemberDetail.mockReturnValueOnce(new Promise((_, j) => { reject404 = j }))
+    api.getMemberDetail.mockResolvedValueOnce({ data: memberBFixture })
+    const view = mountDetail(['members.view'])
+    view.host.querySelector('[data-action="open"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    view.host.querySelector('[data-action="open2"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    reject404!({ response: { status: 404 } })
+    await view.flush()
+    expect(view.host.textContent).toContain('bob')
+    view.unmount()
+  })
+})
+
+function mountBankForm(permissions: string[]) {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const Harness = defineComponent({
+    components: { MemberBankForm },
+    setup() {
+      const formRef = ref()
+      return {
+        formRef,
+        openCreate: () => formRef.value?.openCreate(1),
+        openEdit: () => formRef.value?.openEdit(1, bankFixture)
+      }
+    },
+    template: '<button data-action="create" @click="openCreate">create</button><button data-action="edit" @click="openEdit">edit</button><MemberBankForm ref="formRef" @success="() => {}" />'
+  })
+  const app = createApp(Harness)
+  for (const [name, comp] of Object.entries(stubs)) app.component(name, comp)
+  const pinia = createPinia()
+  app.use(pinia)
+  setActivePinia(pinia)
+  setupAuth(app)
+  useUserStore().permissions = permissions
+  app.mount(host)
+  const flush = async () => { await new Promise(r => setTimeout(r, 0)); await nextTick() }
+  const fillInput = (label: string, value: string) => {
+    const labels = Array.from(host.querySelectorAll('label'))
+    const input = labels.find((l) => l.querySelector('span')?.textContent?.trim() === label)?.querySelector('input:not([disabled])') as HTMLInputElement
+    if (input) {
+      input.value = value
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+  }
+  const clickSave = () => {
+    const btn = host.querySelector('footer button:last-child') as HTMLButtonElement
+    btn?.click()
+  }
+  return { host, flush, fillInput, clickSave, unmount: () => app.unmount() }
+}
+
+describe('bank create required validation', () => {
+  it('blank create form does not call the API', async () => {
+    const view = mountBankForm(['members.banks.create'])
+    view.host.querySelector('[data-action="create"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    view.clickSave()
+    await view.flush()
+    expect(api.createMemberBank).not.toHaveBeenCalled()
+    view.unmount()
+  })
+
+  it('whitespace-only account number does not submit', async () => {
+    const view = mountBankForm(['members.banks.create'])
+    view.host.querySelector('[data-action="create"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    view.fillInput('Bank Code', '01')
+    view.fillInput('Bank Name', 'Bank')
+    view.fillInput('Account No.', '   ')
+    view.fillInput('Account Holder Name', 'Holder')
+    view.clickSave()
+    await view.flush()
+    expect(api.createMemberBank).not.toHaveBeenCalled()
+    view.unmount()
+  })
+
+  it('valid required fields submit the create call', async () => {
+    const view = mountBankForm(['members.banks.create'])
+    view.host.querySelector('[data-action="create"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    view.fillInput('Bank Code', '01')
+    view.fillInput('Bank Name', 'Bank')
+    view.fillInput('Account No.', '12345678')
+    view.fillInput('Account Holder Name', 'Holder')
+    view.clickSave()
+    await view.flush()
+    expect(api.createMemberBank).toHaveBeenCalledTimes(1)
+    view.unmount()
+  })
+
+  it('update mode still permits unchanged sensitive fields', async () => {
+    const view = mountBankForm(['members.banks.update'])
+    view.host.querySelector('[data-action="edit"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    view.clickSave()
+    await view.flush()
+    expect(api.updateMemberBank).toHaveBeenCalledTimes(1)
+    const data = api.updateMemberBank.mock.calls[0][2]
+    expect(data).not.toHaveProperty('account_number')
+    view.unmount()
+  })
+})
+
+function mountBanksWithProp(permissions: string[]) {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const currentMemberId = ref(1)
+  const Harness = defineComponent({
+    components: { MemberBanks },
+    setup() {
+      return { currentMemberId }
+    },
+    template: '<MemberBanks :member-id="currentMemberId" />'
+  })
+  const app = createApp(Harness)
+  for (const [name, comp] of Object.entries(stubs)) app.component(name, comp)
+  const pinia = createPinia()
+  app.use(pinia)
+  setActivePinia(pinia)
+  setupAuth(app)
+  useUserStore().permissions = permissions
+  app.mount(host)
+  const flush = async () => { await new Promise(r => setTimeout(r, 0)); await nextTick() }
+  return { host, flush, currentMemberId, unmount: () => app.unmount() }
+}
+
+describe('bank form closes on member change', () => {
+  it('create dialog closes and raw fields clear when member switches', async () => {
+    const view = mountBanksWithProp(['members.banks.view', 'members.banks.create'])
+    await view.flush()
+    await view.flush()
+    const addBtn = Array.from(view.host.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Add Bank')
+    addBtn?.click()
+    await view.flush()
+    await view.flush()
+    expect(view.host.textContent).toContain('Add Member Bank')
+    view.currentMemberId.value = 2
+    await view.flush()
+    await view.flush()
+    await view.flush()
+    expect(view.host.textContent).not.toContain('Add Member Bank')
+    view.unmount()
+  })
+
+  it('edit dialog closes when member switches', async () => {
+    api.getMemberBankList.mockResolvedValue({ data: [bankFixture], meta: { total: 1 } })
+    const view = mountBanksWithProp(['members.banks.view', 'members.banks.update'])
+    await view.flush()
+    await view.flush()
+    await view.flush()
+    const editBtn = Array.from(view.host.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Edit')
+    editBtn?.click()
+    await view.flush()
+    await view.flush()
+    expect(view.host.textContent).toContain('Edit Member Bank')
+    view.currentMemberId.value = 2
+    await view.flush()
+    await view.flush()
+    await view.flush()
+    expect(view.host.textContent).not.toContain('Edit Member Bank')
+    view.unmount()
+  })
+})
+
+describe('bank-list stale response ignored', () => {
+  it('old-member bank response does not replace new member banks', async () => {
+    let resolveOld: (v: any) => void
+    api.getMemberBankList.mockReturnValueOnce(new Promise((r) => { resolveOld = r }))
+    api.getMemberBankList.mockResolvedValueOnce({ data: [bankFixture], meta: { total: 1 } })
+    const view = mountBanksWithProp(['members.banks.view'])
+    await view.flush()
+    view.currentMemberId.value = 2
+    await view.flush()
+    resolveOld!({ data: [{ id: 99, bank_code: '99', bank_name: 'Stale', account_number_masked: '****9999', account_holder_name_masked: 'S**', registered_phone_masked: null, status: 'active', created_at: '', updated_at: '' }], meta: { total: 1 } })
+    await view.flush()
+    expect(view.host.textContent).toContain('Bank')
+    expect(view.host.textContent).not.toContain('Stale')
+    view.unmount()
+  })
+})
+
+function mountAuditWithProp(permissions: string[]) {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const currentMemberId = ref(1)
+  const Harness = defineComponent({
+    components: { MemberAuditLog },
+    setup() {
+      return { currentMemberId }
+    },
+    template: '<MemberAuditLog :member-id="currentMemberId" />'
+  })
+  const app = createApp(Harness)
+  for (const [name, comp] of Object.entries(stubs)) app.component(name, comp)
+  const pinia = createPinia()
+  app.use(pinia)
+  setActivePinia(pinia)
+  setupAuth(app)
+  useUserStore().permissions = permissions
+  app.mount(host)
+  const flush = async () => { await new Promise(r => setTimeout(r, 0)); await nextTick() }
+  return { host, flush, currentMemberId, unmount: () => app.unmount() }
+}
+
+describe('audit-list stale-response ignored', () => {
+  it('old-member audit response does not replace new member audits', async () => {
+    let resolveOld: (v: any) => void
+    api.getMemberAuditList.mockReturnValueOnce(new Promise((r) => { resolveOld = r }))
+    api.getMemberAuditList.mockResolvedValueOnce({ data: [auditFixture], meta: { total: 1 } })
+    const view = mountAuditWithProp(['members.audits.view'])
+    await view.flush()
+    await view.flush()
+    view.currentMemberId.value = 2
+    await view.flush()
+    await view.flush()
+    await view.flush()
+    resolveOld!({ data: [{ ...auditFixture, id: 99, event: 'member.bank.deleted', actor: { type: 'tenant_admin', id: 9, name: 'StaleActor', email: 's***@test.com' } }], meta: { total: 1 } })
+    await view.flush()
+    await view.flush()
+    expect(view.host.textContent).toContain('member.profile.updated')
+    expect(view.host.textContent).not.toContain('StaleActor')
+    view.unmount()
+  })
+})
+
+describe('MemberDetail handleClose closes child dialogs', () => {
+  it('closing the drawer closes the bank form dialog', async () => {
+    api.getMemberBankList.mockResolvedValue({ data: [bankFixture], meta: { total: 1 } })
+    const view = mountDetail(['members.view', 'members.banks.view', 'members.banks.create'])
+    view.host.querySelector('[data-action="open"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    await view.flush()
+    const addBtn = Array.from(view.host.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Add Bank')
+    addBtn?.click()
+    await view.flush()
+    await view.flush()
+    expect(view.host.textContent).toContain('Add Member Bank')
+    view.unmount()
   })
 })

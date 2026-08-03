@@ -108,6 +108,7 @@ const props = defineProps<{ memberId: number | null }>()
 const loading = ref(false)
 const list = ref<MemberAudit[]>([])
 const total = ref(0)
+let requestSeq = 0
 
 const query = reactive({
   event: undefined as MemberAuditEventValue | undefined,
@@ -131,6 +132,8 @@ const getList = async () => {
     total.value = 0
     return
   }
+  if (loading.value) return
+  const seq = ++requestSeq
   loading.value = true
   try {
     const params: any = { page: query.page, per_page: query.per_page }
@@ -139,13 +142,15 @@ const getList = async () => {
     if (query.created_from) params.created_from = query.created_from
     if (query.created_to) params.created_to = query.created_to
     const res = (await getMemberAuditList(props.memberId, params)) as any
+    if (seq !== requestSeq) return
     list.value = res.data || []
     total.value = res.meta?.total || 0
   } catch {
+    if (seq !== requestSeq) return
     list.value = []
     total.value = 0
   } finally {
-    loading.value = false
+    if (seq === requestSeq) loading.value = false
   }
 }
 
@@ -164,7 +169,11 @@ const resetFilters = () => {
 
 watch(
   () => props.memberId,
-  (id) => {
+  (id, oldId) => {
+    if (id !== oldId) {
+      requestSeq++
+      loading.value = false
+    }
     resetFilters()
     if (id === null) {
       list.value = []
@@ -175,6 +184,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  requestSeq++
   list.value = []
   total.value = 0
 })

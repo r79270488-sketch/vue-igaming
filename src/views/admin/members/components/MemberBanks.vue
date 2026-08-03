@@ -72,8 +72,13 @@ const loading = ref(false)
 const list = ref<MemberBank[]>([])
 const total = ref(0)
 const bankFormRef = ref()
+let requestSeq = 0
 
 const query = reactive({ page: 1, per_page: 10 })
+
+const invalidateRequests = () => {
+  requestSeq++
+}
 
 const getList = async () => {
   if (props.memberId === null || props.memberId <= 0) {
@@ -81,16 +86,20 @@ const getList = async () => {
     total.value = 0
     return
   }
+  if (loading.value) return
+  const seq = ++requestSeq
   loading.value = true
   try {
     const res = (await getMemberBankList(props.memberId, { page: query.page, per_page: query.per_page })) as any
+    if (seq !== requestSeq) return
     list.value = res.data || []
     total.value = res.meta?.total || 0
   } catch {
+    if (seq !== requestSeq) return
     list.value = []
     total.value = 0
   } finally {
-    loading.value = false
+    if (seq === requestSeq) loading.value = false
   }
 }
 
@@ -111,12 +120,25 @@ const onBankSaved = () => {
 
 const emit = defineEmits<{ changed: [] }>()
 
+const resetState = () => {
+  invalidateRequests()
+  bankFormRef.value?.handleClose?.()
+  list.value = []
+  total.value = 0
+}
+
 watch(
   () => props.memberId,
-  (id) => {
+  (id, oldId) => {
+    if (id !== oldId) {
+      invalidateRequests()
+      loading.value = false
+      bankFormRef.value?.handleClose?.()
+    }
     query.page = 1
-    if (id !== null) getList()
-    else {
+    if (id !== null) {
+      getList()
+    } else {
       list.value = []
       total.value = 0
     }
@@ -125,9 +147,12 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  invalidateRequests()
   list.value = []
   total.value = 0
 })
+
+defineExpose({ resetState })
 </script>
 
 <style scoped>

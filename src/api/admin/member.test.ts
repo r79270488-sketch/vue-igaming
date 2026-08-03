@@ -149,9 +149,9 @@ describe('navigation allowlist for members.index', () => {
   it('maps members.index through the static component allowlist', async () => {
     const mod = await import('@/store/modules/permission')
     const allowlist = (mod as any).componentAllowlist
-    if (allowlist) {
-      expect(allowlist).toHaveProperty('members.index')
-    }
+    expect(allowlist).toBeDefined()
+    expect(allowlist).toHaveProperty('members.index')
+    expect(typeof allowlist['members.index']).toBe('function')
     const routes = mod.convertNavigationToRoutes(
       [{ key: 'members', title: 'Members', path: '/members', component: 'members.index', icon: '', permission: 'members.view', children: [] }],
       '/admin'

@@ -62,7 +62,7 @@
           </el-tab-pane>
 
           <el-tab-pane v-if="canViewBanks" label="Banks" name="banks">
-            <MemberBanks :member-id="memberIdValue" @changed="onBanksChanged" />
+            <MemberBanks ref="banksRef" :member-id="memberIdValue" @changed="onBanksChanged" />
           </el-tab-pane>
 
           <el-tab-pane v-if="canViewAudits" label="Audit History" name="audits">
@@ -79,7 +79,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { getMemberDetail } from '@/api/admin/member'
 import type { MemberDetail } from '@/api/admin/member'
 import { hasPermission } from '@/directives/permission/hasPermi'
@@ -98,19 +98,28 @@ const activeTab = ref('profile')
 const memberIdValue = ref<number | null>(null)
 const profileFormRef = ref()
 const statusFormRef = ref()
+const banksRef = ref()
+let requestSeq = 0
 
 const canViewBanks = computed(() => hasPermission(['members.banks.view']))
 const canViewAudits = computed(() => hasPermission(['members.audits.view']))
 
+const invalidateRequests = () => {
+  requestSeq++
+}
+
 const loadMember = async () => {
   if (memberIdValue.value === null) return
+  const seq = ++requestSeq
   loading.value = true
   loadError.value = false
   try {
     const res = (await getMemberDetail(memberIdValue.value)) as any
+    if (seq !== requestSeq) return
     member.value = res?.data ?? null
     if (member.value === null) loadError.value = true
   } catch (error: any) {
+    if (seq !== requestSeq) return
     if (error?.response?.status === 404) {
       member.value = null
       loadError.value = true
@@ -119,11 +128,12 @@ const loadMember = async () => {
       loadError.value = true
     }
   } finally {
-    loading.value = false
+    if (seq === requestSeq) loading.value = false
   }
 }
 
 const open = (memberId: number) => {
+  invalidateRequests()
   memberIdValue.value = memberId
   member.value = null
   loadError.value = false
@@ -133,6 +143,7 @@ const open = (memberId: number) => {
 }
 
 const resetState = () => {
+  invalidateRequests()
   member.value = null
   memberIdValue.value = null
   loadError.value = false
@@ -140,7 +151,11 @@ const resetState = () => {
 }
 
 const handleClose = () => {
+  invalidateRequests()
   resetState()
+  profileFormRef.value?.handleClose?.()
+  statusFormRef.value?.handleClose?.()
+  banksRef.value?.resetState?.()
 }
 
 const openProfileForm = () => {
@@ -172,6 +187,10 @@ const onStatusUpdated = async () => {
 const onBanksChanged = () => {
   emit('updated')
 }
+
+onBeforeUnmount(() => {
+  invalidateRequests()
+})
 
 defineExpose({ open })
 </script>
