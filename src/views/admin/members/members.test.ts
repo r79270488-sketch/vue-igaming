@@ -88,8 +88,15 @@ const DialogStub = defineComponent({
 })
 const DrawerStub = defineComponent({
   props: { modelValue: Boolean, title: String },
-  emits: ['update:modelValue'],
-  template: '<aside v-if="modelValue" role="region" :aria-label="title"><slot /></aside>'
+  emits: ['update:modelValue', 'close'],
+  setup(_, { emit }) {
+    const close = () => {
+      emit('update:modelValue', false)
+      emit('close')
+    }
+    return { close }
+  },
+  template: '<aside v-if="modelValue" role="region" :aria-label="title"><slot /><button data-action="drawer-close" @click="close">close</button></aside>'
 })
 const FormStub = defineComponent({
   props: { model: { type: Object, required: true }, rules: Object, labelWidth: String, disabled: Boolean },
@@ -102,10 +109,10 @@ const FormStub = defineComponent({
           const ruleList = fieldRules as Array<{ required?: boolean; min?: number; max?: number }>
           const value = (props.model as Record<string, unknown>)[field]
           for (const rule of ruleList) {
-            if (rule.required && (value === undefined || value === null || (typeof value === 'string' && value.trim() === ''))) {
+            if (rule.required && (value === undefined || value === null || value === '')) {
               valid = false
             }
-            if (rule.min && typeof value === 'string' && value.trim().length > 0 && value.length < rule.min) {
+            if (rule.min && typeof value === 'string' && value.length > 0 && value.length < rule.min) {
               valid = false
             }
             if (rule.max && typeof value === 'string' && value.length > rule.max) {
@@ -827,11 +834,54 @@ describe('audit-list stale-response ignored', () => {
   })
 })
 
-describe('MemberDetail handleClose closes child dialogs', () => {
-  it('closing the drawer closes the bank form dialog', async () => {
-    api.getMemberBankList.mockResolvedValue({ data: [bankFixture], meta: { total: 1 } })
-    const view = mountDetail(['members.view', 'members.banks.view', 'members.banks.create'])
+describe('form close cascade when MemberDetail drawer closes', () => {
+  it('profile dialog closes via drawer close event and member PII is cleared', async () => {
+    api.getMemberDetail.mockResolvedValue({ data: memberFixture })
+    const view = mountDetail(['members.view', 'members.update'])
     view.host.querySelector('[data-action="open"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    await view.flush()
+    const editBtn = Array.from(view.host.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Edit Profile')
+    editBtn?.click()
+    await view.flush()
+    await view.flush()
+    expect(view.host.textContent).toContain('Edit Member Profile')
+    expect(view.host.textContent).toContain('alice@test.com')
+    const closeBtn = view.host.querySelector('[data-action="drawer-close"]') as HTMLButtonElement
+    closeBtn?.click()
+    await view.flush()
+    await view.flush()
+    expect(view.host.textContent).not.toContain('Edit Member Profile')
+    expect(view.host.textContent).not.toContain('alice@test.com')
+    view.unmount()
+  })
+
+  it('status dialog closes via drawer close event', async () => {
+    api.getMemberDetail.mockResolvedValue({ data: memberFixture })
+    const view = mountDetail(['members.view', 'members.status.update'])
+    view.host.querySelector('[data-action="open"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    await view.flush()
+    const statusBtn = Array.from(view.host.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Change Status')
+    statusBtn?.click()
+    await view.flush()
+    await view.flush()
+    expect(view.host.textContent).toContain('Change Member Status')
+    const closeBtn = view.host.querySelector('[data-action="drawer-close"]') as HTMLButtonElement
+    closeBtn?.click()
+    await view.flush()
+    await view.flush()
+    expect(view.host.textContent).not.toContain('Change Member Status')
+    expect(api.updateMemberStatus).not.toHaveBeenCalled()
+    view.unmount()
+  })
+
+  it('bank dialog closes via drawer close event and raw canaries cleared', async () => {
+    api.getMemberDetail.mockResolvedValue({ data: memberFixture })
+    api.getMemberBankList.mockResolvedValue({ data: [bankFixture], meta: { total: 1 } })
+    const view = mountDetail(['members.view', 'members.banks.view', 'members.banks.create', 'members.banks.update'])
+    view.host.querySelector('[data-action="open"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
     await view.flush()
     await view.flush()
     const addBtn = Array.from(view.host.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Add Bank')
@@ -839,6 +889,109 @@ describe('MemberDetail handleClose closes child dialogs', () => {
     await view.flush()
     await view.flush()
     expect(view.host.textContent).toContain('Add Member Bank')
+    const closeBtn = view.host.querySelector('[data-action="drawer-close"]') as HTMLButtonElement
+    closeBtn?.click()
+    await view.flush()
+    await view.flush()
+    await view.flush()
+    expect(view.host.textContent).not.toContain('Add Member Bank')
+    expect(api.createMemberBank).not.toHaveBeenCalled()
+    view.unmount()
+  })
+
+  it('reopening member B after drawer close shows only B data', async () => {
+    api.getMemberDetail.mockResolvedValue({ data: memberFixture })
+    const view = mountDetail(['members.view', 'members.update'])
+    view.host.querySelector('[data-action="open"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    await view.flush()
+    let editBtn = Array.from(view.host.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Edit Profile')
+    editBtn?.click()
+    await view.flush()
+    await view.flush()
+    expect(view.host.textContent).toContain('alice@test.com')
+    const closeBtn = view.host.querySelector('[data-action="drawer-close"]') as HTMLButtonElement
+    closeBtn?.click()
+    await view.flush()
+    await view.flush()
+    api.getMemberDetail.mockResolvedValue({
+      data: { ...memberBFixture, email: 'bob@test.com' }
+    })
+    view.host.querySelector('[data-action="open2"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    await view.flush()
+    editBtn = Array.from(view.host.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Edit Profile')
+    editBtn?.click()
+    await view.flush()
+    await view.flush()
+    expect(view.host.textContent).toContain('bob@test.com')
+    expect(view.host.textContent).not.toContain('alice@test.com')
+    view.unmount()
+  })
+})
+
+describe('bank input whitespace normalization', () => {
+  it('four-space account number fails create required validation', async () => {
+    const view = mountBankForm(['members.banks.create'])
+    view.host.querySelector('[data-action="create"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    view.fillInput('Bank Code', '01')
+    view.fillInput('Bank Name', 'Bank')
+    view.fillInput('Account No.', '    ')
+    view.fillInput('Account Holder Name', 'Holder')
+    view.clickSave()
+    await view.flush()
+    expect(api.createMemberBank).not.toHaveBeenCalled()
+    view.unmount()
+  })
+
+  it('two-space holder name fails create required validation', async () => {
+    const view = mountBankForm(['members.banks.create'])
+    view.host.querySelector('[data-action="create"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    view.fillInput('Bank Code', '01')
+    view.fillInput('Bank Name', 'Bank')
+    view.fillInput('Account No.', '12345678')
+    view.fillInput('Account Holder Name', '  ')
+    view.clickSave()
+    await view.flush()
+    expect(api.createMemberBank).not.toHaveBeenCalled()
+    view.unmount()
+  })
+
+  it('fields with surrounding spaces submit trimmed values to create API', async () => {
+    const view = mountBankForm(['members.banks.create'])
+    view.host.querySelector('[data-action="create"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    view.fillInput('Bank Code', ' 01 ')
+    view.fillInput('Bank Name', ' Bank ')
+    view.fillInput('Account No.', ' 12345678 ')
+    view.fillInput('Account Holder Name', ' Holder ')
+    view.clickSave()
+    await view.flush()
+    expect(api.createMemberBank).toHaveBeenCalledTimes(1)
+    const data = api.createMemberBank.mock.calls[0][1]
+    expect(data.bank_code).toBe('01')
+    expect(data.bank_name).toBe('Bank')
+    expect(data.account_number).toBe('12345678')
+    expect(data.account_holder_name).toBe('Holder')
+    view.unmount()
+  })
+
+  it('update mode omits whitespace-only sensitive replacements', async () => {
+    const view = mountBankForm(['members.banks.update'])
+    view.host.querySelector('[data-action="edit"]')?.dispatchEvent(new Event('click'))
+    await view.flush()
+    view.fillInput('Account No.', '   ')
+    view.fillInput('Account Holder Name', '  ')
+    view.fillInput('Registered Phone', '   ')
+    view.clickSave()
+    await view.flush()
+    expect(api.updateMemberBank).toHaveBeenCalledTimes(1)
+    const data = api.updateMemberBank.mock.calls[0][2]
+    expect(data).not.toHaveProperty('account_number')
+    expect(data).not.toHaveProperty('account_holder_name')
+    expect(data).not.toHaveProperty('registered_phone')
     view.unmount()
   })
 })

@@ -220,37 +220,42 @@ const openEdit = (memberIdValue: number, bank: MemberBank) => {
 }
 
 const buildCreatePayload = (): CreateMemberBankRequest => ({
-  bank_code: form.bank_code,
-  bank_name: form.bank_name,
-  account_number: form.account_number,
-  account_holder_name: form.account_holder_name,
-  registered_phone: form.registered_phone || null,
-  branch_address: form.branch_address || null,
-  administrative_note: form.administrative_note || null
+  bank_code: form.bank_code.trim(),
+  bank_name: form.bank_name.trim(),
+  account_number: form.account_number.trim(),
+  account_holder_name: form.account_holder_name.trim(),
+  registered_phone: form.registered_phone.trim() || null,
+  branch_address: form.branch_address.trim() || null,
+  administrative_note: form.administrative_note.trim() || null
 })
 
 const buildUpdatePayload = (): UpdateMemberBankRequest => {
   const payload: UpdateMemberBankRequest = {
-    bank_code: form.bank_code,
-    bank_name: form.bank_name,
+    bank_code: form.bank_code.trim(),
+    bank_name: form.bank_name.trim(),
     status: form.status
   }
-  if (form.account_number) payload.account_number = form.account_number
-  if (form.account_holder_name) payload.account_holder_name = form.account_holder_name
+  const acct = form.account_number.trim()
+  if (acct) payload.account_number = acct
+  const holder = form.account_holder_name.trim()
+  if (holder) payload.account_holder_name = holder
+  const phone = form.registered_phone.trim()
   if (cleared.registered_phone) {
     payload.registered_phone = null
-  } else if (form.registered_phone) {
-    payload.registered_phone = form.registered_phone
+  } else if (phone) {
+    payload.registered_phone = phone
   }
+  const addr = form.branch_address.trim()
   if (cleared.branch_address) {
     payload.branch_address = null
-  } else if (form.branch_address) {
-    payload.branch_address = form.branch_address
+  } else if (addr) {
+    payload.branch_address = addr
   }
+  const note = form.administrative_note.trim()
   if (cleared.administrative_note) {
     payload.administrative_note = null
-  } else if (form.administrative_note) {
-    payload.administrative_note = form.administrative_note
+  } else if (note) {
+    payload.administrative_note = note
   }
   return payload
 }
@@ -258,6 +263,13 @@ const buildUpdatePayload = (): UpdateMemberBankRequest => {
 const submitForm = async () => {
   if (!formRef.value || submitting.value) return
   clearFieldErrors()
+  form.bank_code = form.bank_code.trim()
+  form.bank_name = form.bank_name.trim()
+  form.account_number = form.account_number.trim()
+  form.account_holder_name = form.account_holder_name.trim()
+  form.registered_phone = form.registered_phone.trim()
+  form.branch_address = form.branch_address.trim()
+  form.administrative_note = form.administrative_note.trim()
   await formRef.value.validate(async (valid) => {
     if (!valid || memberId === 0) return
     if (activeMemberId.value !== null && memberId !== activeMemberId.value) {

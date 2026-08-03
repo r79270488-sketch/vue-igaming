@@ -153,9 +153,25 @@ const submitForm = async () => {
 }
 
 const handleClose = () => {
+  visible.value = false
+  editingId = 0
   clearFieldErrors()
+  submitting.value = false
+  form.username = ''
+  form.nickname = null
+  form.real_name = null
+  form.email = null
+  form.phone = null
+  form.qq = null
+  form.line = null
+  form.facebook = null
+  form.gender = 'unspecified'
+  form.locale = null
+  form.is_internal = false
+  loadError.value = false
+  loading.value = false
   formRef.value?.resetFields()
 }
 
-defineExpose({ open })
+defineExpose({ open, handleClose })
 </script>

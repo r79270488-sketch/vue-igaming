@@ -103,9 +103,16 @@ const submitForm = async () => {
 }
 
 const handleClose = () => {
+  visible.value = false
+  editingId = 0
   clearFieldErrors()
+  submitting.value = false
+  form.status = 'active'
+  form.reason = ''
+  currentStatus.value = 'active'
+  memberLabel.value = ''
   formRef.value?.resetFields()
 }
 
-defineExpose({ open })
+defineExpose({ open, handleClose })
 </script>
