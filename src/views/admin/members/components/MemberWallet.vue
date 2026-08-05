@@ -282,7 +282,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch, type Ref } from 'vue'
 import { useUserStore } from '@/store/modules/user'
 import {
   getWalletSummary,
@@ -348,6 +348,25 @@ const adjustmentActionLoading = ref(false)
 const adjustmentActionReason = ref('')
 const adjustmentActionType = ref<'approve' | 'reject'>('approve')
 const selectedAdjustmentId = ref<string | null>(null)
+
+const adjustmentKey = ref<string | null>(null)
+const adjustmentPayloadSnapshot = ref('')
+const freezeUnfreezeKey = ref<string | null>(null)
+const freezeUnfreezeReasonSnapshot = ref('')
+const actionKey = ref<string | null>(null)
+const actionKeySnapshot = ref('')
+const resolutionKey = ref<string | null>(null)
+const resolutionReasonSnapshot = ref('')
+const scanKey = ref<string | null>(null)
+const scanSnapshot = ref('')
+
+const acquireKey = (keyRef: Ref<string | null>, snapshotRef: Ref<string>, currentPayload: string): string => {
+  if (keyRef.value === null || snapshotRef.value !== currentPayload) {
+    keyRef.value = createIdempotencyKey()
+    snapshotRef.value = currentPayload
+  }
+  return keyRef.value
+}
 
 let requestSeq = 0
 
@@ -424,18 +443,24 @@ const loadAll = async () => {
 const openReason = (action: 'freeze' | 'unfreeze') => {
   reasonAction.value = action
   reason.value = ''
+  freezeUnfreezeKey.value = null
+  freezeUnfreezeReasonSnapshot.value = ''
   reasonVisible.value = true
 }
 const openAdjustment = () => {
   adjustmentForm.direction = 'credit'
   adjustmentForm.amount = ''
   adjustmentForm.reason = ''
+  adjustmentKey.value = null
+  adjustmentPayloadSnapshot.value = ''
   adjustmentVisible.value = true
 }
 const resetAdjustment = () => {
   adjustmentForm.direction = 'credit'
   adjustmentForm.amount = ''
   adjustmentForm.reason = ''
+  adjustmentKey.value = null
+  adjustmentPayloadSnapshot.value = ''
 }
 const submitAdjustment = async () => {
   if (!activeMember() || adjustmentSubmitLoading.value) return
@@ -446,13 +471,17 @@ const submitAdjustment = async () => {
     adjustmentForm.reason.trim().length < 3
   )
     return
+  const payload = JSON.stringify({ direction: adjustmentForm.direction, amount: adjustmentForm.amount, reason: adjustmentForm.reason.trim() })
+  const key = acquireKey(adjustmentKey, adjustmentPayloadSnapshot, payload)
   adjustmentSubmitLoading.value = true
   try {
     await createWalletAdjustment(
       props.memberId!,
       { ...adjustmentForm, reason: adjustmentForm.reason.trim() },
-      createIdempotencyKey()
+      key
     )
+    adjustmentKey.value = null
+    adjustmentPayloadSnapshot.value = ''
     adjustmentVisible.value = false
     await loadAdjustments()
     emit('changed')
@@ -466,20 +495,25 @@ const openAdjustmentAction = (item: WalletAdjustment, type: 'approve' | 'reject'
   selectedAdjustmentId.value = item.id
   adjustmentActionType.value = type
   adjustmentActionReason.value = ''
+  actionKey.value = null
+  actionKeySnapshot.value = ''
   adjustmentActionVisible.value = true
 }
 
 const submitAdjustmentAction = async () => {
   if (!activeMember() || selectedAdjustmentId.value === null || adjustmentActionLoading.value) return
   if (adjustmentActionType.value === 'reject' && adjustmentActionReason.value.trim().length < 3) return
+  const payload = JSON.stringify({ type: adjustmentActionType.value, adjustmentId: selectedAdjustmentId.value, reason: adjustmentActionReason.value.trim() })
+  const key = acquireKey(actionKey, actionKeySnapshot, payload)
   adjustmentActionLoading.value = true
   try {
-    const key = createIdempotencyKey()
     if (adjustmentActionType.value === 'approve') {
       await approveWalletAdjustment(props.memberId!, selectedAdjustmentId.value, { reason: adjustmentActionReason.value.trim() }, key)
     } else {
       await rejectWalletAdjustment(props.memberId!, selectedAdjustmentId.value, { reason: adjustmentActionReason.value.trim() }, key)
     }
+    actionKey.value = null
+    actionKeySnapshot.value = ''
     adjustmentActionVisible.value = false
     await loadAdjustments()
     emit('changed')
@@ -492,16 +526,26 @@ const submitAdjustmentAction = async () => {
 
 const submitAdjustmentCancel = async (item: WalletAdjustment) => {
   if (!activeMember()) return
+  const payload = JSON.stringify({ action: 'cancel', adjustmentId: item.id })
+  const key = acquireKey(actionKey, actionKeySnapshot, payload)
+  actionKeySnapshot.value = payload
   try {
-    await cancelWalletAdjustment(props.memberId!, item.id, createIdempotencyKey())
+    await cancelWalletAdjustment(props.memberId!, item.id, key)
+    actionKey.value = null
+    actionKeySnapshot.value = ''
     await loadAdjustments()
   } catch {}
 }
 
 const submitAdjustmentExecute = async (item: WalletAdjustment) => {
   if (!activeMember()) return
+  const payload = JSON.stringify({ action: 'execute', adjustmentId: item.id })
+  const key = acquireKey(actionKey, actionKeySnapshot, payload)
+  actionKeySnapshot.value = payload
   try {
-    await executeWalletAdjustment(props.memberId!, item.id, createIdempotencyKey())
+    await executeWalletAdjustment(props.memberId!, item.id, key)
+    actionKey.value = null
+    actionKeySnapshot.value = ''
     await loadAdjustments()
     emit('changed')
     await loadSummary(requestSeq)
@@ -512,6 +556,8 @@ const submitAdjustmentExecute = async (item: WalletAdjustment) => {
 const openResolution = (item: WalletReconciliationCase) => {
   selectedCaseId.value = item.id
   resolutionReason.value = ''
+  resolutionKey.value = null
+  resolutionReasonSnapshot.value = ''
   resolutionVisible.value = true
 }
 const submitResolution = async () => {
@@ -522,14 +568,18 @@ const submitResolution = async () => {
     resolutionReason.value.trim().length < 3
   )
     return
+  const payload = JSON.stringify({ caseId: selectedCaseId.value, reason: resolutionReason.value.trim() })
+  const key = acquireKey(resolutionKey, resolutionReasonSnapshot, payload)
   resolutionLoading.value = true
   try {
     await resolveWalletReconciliation(
       props.memberId!,
       selectedCaseId.value,
       { reason: resolutionReason.value.trim() },
-      createIdempotencyKey()
+      key
     )
+    resolutionKey.value = null
+    resolutionReasonSnapshot.value = ''
     resolutionVisible.value = false
     await loadReconciliations()
     await loadAdjustments()
@@ -542,13 +592,16 @@ const submitResolution = async () => {
 }
 const submitReason = async () => {
   if (!activeMember() || reason.value.trim().length < 3 || mutationLoading.value) return
+  const payload = JSON.stringify({ action: reasonAction.value, reason: reason.value.trim() })
+  const key = acquireKey(freezeUnfreezeKey, freezeUnfreezeReasonSnapshot, payload)
   mutationLoading.value = true
-  const key = createIdempotencyKey()
   try {
     const response =
       reasonAction.value === 'freeze'
         ? await freezeWallet(props.memberId!, { reason: reason.value.trim() }, key)
         : await unfreezeWallet(props.memberId!, { reason: reason.value.trim() }, key)
+    freezeUnfreezeKey.value = null
+    freezeUnfreezeReasonSnapshot.value = ''
     wallet.value = response.data
     reasonVisible.value = false
     emit('changed')
@@ -559,9 +612,13 @@ const submitReason = async () => {
 const scan = async () => {
   if (!activeMember() || scanLoading.value) return
   scanLoading.value = true
+  const payload = 'scan'
+  const key = acquireKey(scanKey, scanSnapshot, payload)
   const seq = requestSeq
   try {
-    await scanWalletReconciliation(props.memberId!, createIdempotencyKey())
+    await scanWalletReconciliation(props.memberId!, key)
+    scanKey.value = null
+    scanSnapshot.value = ''
     if (seq === requestSeq) await loadReconciliations()
   } finally {
     if (seq === requestSeq) scanLoading.value = false
@@ -579,6 +636,16 @@ const resetState = () => {
   resolutionReason.value = ''
   adjustmentActionReason.value = ''
   resetAdjustment()
+  adjustmentKey.value = null
+  adjustmentPayloadSnapshot.value = ''
+  freezeUnfreezeKey.value = null
+  freezeUnfreezeReasonSnapshot.value = ''
+  actionKey.value = null
+  actionKeySnapshot.value = ''
+  resolutionKey.value = null
+  resolutionReasonSnapshot.value = ''
+  scanKey.value = null
+  scanSnapshot.value = ''
   wallet.value = null
   ledger.value = []
   adjustments.value = []
