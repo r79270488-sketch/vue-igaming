@@ -12,7 +12,9 @@
         :closable="false"
         title="This member could not be loaded. It may have been removed."
       >
-        <el-button v-if="memberIdValue !== null" link type="primary" @click="open(memberIdValue)">Retry</el-button>
+        <el-button v-if="memberIdValue !== null" link type="primary" @click="open(memberIdValue)"
+          >Retry</el-button
+        >
       </el-alert>
       <template v-else-if="member">
         <el-tabs v-model="activeTab">
@@ -20,15 +22,23 @@
             <el-descriptions :column="2" border size="small">
               <el-descriptions-item label="Username">{{ member.username }}</el-descriptions-item>
               <el-descriptions-item label="Status">
-                <el-tag :type="member.status === 'active' ? 'success' : 'danger'">{{ member.status }}</el-tag>
+                <el-tag :type="member.status === 'active' ? 'success' : 'danger'">{{
+                  member.status
+                }}</el-tag>
               </el-descriptions-item>
-              <el-descriptions-item label="Nickname">{{ member.nickname || '—' }}</el-descriptions-item>
-              <el-descriptions-item label="Real Name">{{ member.real_name || '—' }}</el-descriptions-item>
+              <el-descriptions-item label="Nickname">{{
+                member.nickname || '—'
+              }}</el-descriptions-item>
+              <el-descriptions-item label="Real Name">{{
+                member.real_name || '—'
+              }}</el-descriptions-item>
               <el-descriptions-item label="Email">{{ member.email || '—' }}</el-descriptions-item>
               <el-descriptions-item label="Phone">{{ member.phone || '—' }}</el-descriptions-item>
               <el-descriptions-item label="QQ">{{ member.qq || '—' }}</el-descriptions-item>
               <el-descriptions-item label="Line">{{ member.line || '—' }}</el-descriptions-item>
-              <el-descriptions-item label="Facebook">{{ member.facebook || '—' }}</el-descriptions-item>
+              <el-descriptions-item label="Facebook">{{
+                member.facebook || '—'
+              }}</el-descriptions-item>
               <el-descriptions-item label="Gender">{{ member.gender }}</el-descriptions-item>
               <el-descriptions-item label="Locale">{{ member.locale || '—' }}</el-descriptions-item>
               <el-descriptions-item label="Internal Account">
@@ -36,11 +46,21 @@
                   {{ member.is_internal ? 'Yes' : 'No' }}
                 </el-tag>
               </el-descriptions-item>
-              <el-descriptions-item label="Registration IP">{{ member.registration_ip || '—' }}</el-descriptions-item>
-              <el-descriptions-item label="Registration Area">{{ member.registration_area || '—' }}</el-descriptions-item>
-              <el-descriptions-item label="Registration Source">{{ member.registration_source || '—' }}</el-descriptions-item>
-              <el-descriptions-item label="Created">{{ member.created_at || '—' }}</el-descriptions-item>
-              <el-descriptions-item label="Updated">{{ member.updated_at || '—' }}</el-descriptions-item>
+              <el-descriptions-item label="Registration IP">{{
+                member.registration_ip || '—'
+              }}</el-descriptions-item>
+              <el-descriptions-item label="Registration Area">{{
+                member.registration_area || '—'
+              }}</el-descriptions-item>
+              <el-descriptions-item label="Registration Source">{{
+                member.registration_source || '—'
+              }}</el-descriptions-item>
+              <el-descriptions-item label="Created">{{
+                member.created_at || '—'
+              }}</el-descriptions-item>
+              <el-descriptions-item label="Updated">{{
+                member.updated_at || '—'
+              }}</el-descriptions-item>
             </el-descriptions>
             <div class="detail-actions">
               <el-button
@@ -65,6 +85,10 @@
             <MemberBanks ref="banksRef" :member-id="memberIdValue" @changed="onBanksChanged" />
           </el-tab-pane>
 
+          <el-tab-pane v-if="canViewWallet" label="Wallet" name="wallet">
+            <MemberWallet ref="walletRef" :member-id="memberIdValue" @changed="onWalletChanged" />
+          </el-tab-pane>
+
           <el-tab-pane v-if="canViewAudits" label="Audit History" name="audits">
             <MemberAuditLog :member-id="memberIdValue" />
           </el-tab-pane>
@@ -84,6 +108,7 @@ import { getMemberDetail } from '@/api/admin/member'
 import type { MemberDetail } from '@/api/admin/member'
 import { hasPermission } from '@/directives/permission/hasPermi'
 import MemberBanks from './MemberBanks.vue'
+import MemberWallet from './MemberWallet.vue'
 import MemberAuditLog from './MemberAuditLog.vue'
 import MemberForm from './MemberForm.vue'
 import MemberStatusForm from './MemberStatusForm.vue'
@@ -99,9 +124,11 @@ const memberIdValue = ref<number | null>(null)
 const profileFormRef = ref()
 const statusFormRef = ref()
 const banksRef = ref()
+const walletRef = ref()
 let requestSeq = 0
 
 const canViewBanks = computed(() => hasPermission(['members.banks.view']))
+const canViewWallet = computed(() => hasPermission(['wallets.view']))
 const canViewAudits = computed(() => hasPermission(['members.audits.view']))
 
 const invalidateRequests = () => {
@@ -156,6 +183,7 @@ const handleClose = () => {
   profileFormRef.value?.handleClose?.()
   statusFormRef.value?.handleClose?.()
   banksRef.value?.resetState?.()
+  walletRef.value?.resetState?.()
 }
 
 const openProfileForm = () => {
@@ -185,6 +213,10 @@ const onStatusUpdated = async () => {
 }
 
 const onBanksChanged = () => {
+  emit('updated')
+}
+
+const onWalletChanged = () => {
   emit('updated')
 }
 
