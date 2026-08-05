@@ -21,7 +21,21 @@ const api = vi.hoisted(() => ({
   getMemberBankList: vi.fn(),
   createMemberBank: vi.fn(),
   updateMemberBank: vi.fn(),
-  getMemberAuditList: vi.fn()
+  getMemberAuditList: vi.fn(),
+  getWalletSummary: vi.fn(),
+  getWalletLedger: vi.fn(),
+  getWalletAdjustments: vi.fn(),
+  scanWalletReconciliation: vi.fn(),
+  getWalletReconciliations: vi.fn(),
+  createWalletAdjustment: vi.fn(),
+  approveWalletAdjustment: vi.fn(),
+  rejectWalletAdjustment: vi.fn(),
+  cancelWalletAdjustment: vi.fn(),
+  executeWalletAdjustment: vi.fn(),
+  resolveWalletReconciliation: vi.fn(),
+  freezeWallet: vi.fn(),
+  unfreezeWallet: vi.fn(),
+  createIdempotencyKey: vi.fn()
 }))
 
 vi.mock('@/api/admin/member', () => ({
@@ -33,6 +47,23 @@ vi.mock('@/api/admin/member', () => ({
   createMemberBank: api.createMemberBank,
   updateMemberBank: api.updateMemberBank,
   getMemberAuditList: api.getMemberAuditList
+}))
+
+vi.mock('@/api/admin/wallet', () => ({
+  getWalletSummary: api.getWalletSummary,
+  getWalletLedger: api.getWalletLedger,
+  getWalletAdjustments: api.getWalletAdjustments,
+  scanWalletReconciliation: api.scanWalletReconciliation,
+  getWalletReconciliations: api.getWalletReconciliations,
+  createWalletAdjustment: api.createWalletAdjustment,
+  approveWalletAdjustment: api.approveWalletAdjustment,
+  rejectWalletAdjustment: api.rejectWalletAdjustment,
+  cancelWalletAdjustment: api.cancelWalletAdjustment,
+  executeWalletAdjustment: api.executeWalletAdjustment,
+  resolveWalletReconciliation: api.resolveWalletReconciliation,
+  freezeWallet: api.freezeWallet,
+  unfreezeWallet: api.unfreezeWallet,
+  createIdempotencyKey: api.createIdempotencyKey
 }))
 
 const msg = vi.hoisted(() => ({
@@ -51,6 +82,7 @@ import MemberDetail from './components/MemberDetail.vue'
 import MemberBanks from './components/MemberBanks.vue'
 import MemberAuditLog from './components/MemberAuditLog.vue'
 import MemberBankForm from './components/MemberBankForm.vue'
+import MemberWallet from './components/MemberWallet.vue'
 import { useUserStore } from '@/store/modules/user'
 
 const ColStub = defineComponent({
@@ -135,7 +167,7 @@ const FormItemStub = defineComponent({
 const InputStub = defineComponent({
   props: { modelValue: { type: [String, Number], default: '' }, disabled: Boolean, type: String, placeholder: String, error: String, maxlength: [Number, String] },
   emits: ['update:modelValue'],
-  template: '<input :type="type || \'text\'" :value="modelValue" :disabled="disabled" :placeholder="placeholder" :data-error="error" @input="$emit(\'update:modelValue\', $event.target.value)" />'
+  template: '<textarea v-if="type === \'textarea\'" :value="modelValue" :disabled="disabled" :placeholder="placeholder" :data-error="error" @input="$emit(\'update:modelValue\', $event.target.value)" @change="$emit(\'update:modelValue\', $event.target.value)" /><input v-else :type="type || \'text\'" :value="modelValue" :disabled="disabled" :placeholder="placeholder" :data-error="error" @input="$emit(\'update:modelValue\', $event.target.value)" @change="$emit(\'update:modelValue\', $event.target.value)" />'
 })
 const ButtonStub = defineComponent({
   props: { disabled: Boolean, loading: Boolean, type: String, size: String, link: Boolean },
@@ -163,7 +195,7 @@ const CheckboxStub = defineComponent({
 const SelectStub = defineComponent({
   props: { modelValue: { type: [String, Array, Number, Boolean], default: '' }, clearable: Boolean, multiple: Boolean, placeholder: String, style: String },
   emits: ['update:modelValue', 'change'],
-  template: '<select :data-control="\'select\'"><slot /></select>'
+  template: '<select :data-control="\'select\'" :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value)"><slot /></select>'
 })
 const OptionStub = defineComponent({
   props: { label: String, value: [String, Number, Boolean], disabled: Boolean },
@@ -297,6 +329,20 @@ beforeEach(() => {
   api.updateMemberStatus.mockResolvedValue({ data: memberFixture })
   api.createMemberBank.mockResolvedValue({ data: bankFixture })
   api.updateMemberBank.mockResolvedValue({ data: bankFixture })
+  api.createIdempotencyKey.mockImplementation(() => `key-${api.createIdempotencyKey.mock.calls.length + 1}`)
+  api.getWalletSummary.mockResolvedValue({ data: { id: 'wallet-1', currency: 'USD', balance: '100.00', status: 'active', created_at: '', updated_at: '' } })
+  api.getWalletLedger.mockResolvedValue({ data: [], meta: { total: 0 } })
+  api.getWalletAdjustments.mockResolvedValue({ data: [], meta: { total: 0 } })
+  api.getWalletReconciliations.mockResolvedValue({ data: [], meta: { total: 0 } })
+  api.scanWalletReconciliation.mockResolvedValue({ data: {} })
+  api.createWalletAdjustment.mockResolvedValue({ data: {} })
+  api.approveWalletAdjustment.mockResolvedValue({ data: {} })
+  api.rejectWalletAdjustment.mockResolvedValue({ data: {} })
+  api.cancelWalletAdjustment.mockResolvedValue({ data: {} })
+  api.executeWalletAdjustment.mockResolvedValue({ data: {} })
+  api.resolveWalletReconciliation.mockResolvedValue({ data: {} })
+  api.freezeWallet.mockResolvedValue({ data: { id: 'wallet-1', currency: 'USD', balance: '100.00', status: 'frozen', created_at: '', updated_at: '' } })
+  api.unfreezeWallet.mockResolvedValue({ data: { id: 'wallet-1', currency: 'USD', balance: '100.00', status: 'active', created_at: '', updated_at: '' } })
 })
 
 describe('member list page', () => {
@@ -927,6 +973,273 @@ describe('form close cascade when MemberDetail drawer closes', () => {
     expect(view.host.textContent).toContain('bob@test.com')
     expect(view.host.textContent).not.toContain('alice@test.com')
     view.unmount()
+  })
+})
+
+const walletFixture: any = {
+  id: 'adjustment-1', direction: 'credit', amount: '12.34', currency: 'USD', reason: 'reason', status: 'pending',
+  requested_by: { id: 2, name: 'Requester' }, approved_by: null, resulting_ledger_entry_id: null,
+  expires_at: '', requested_at: '', approved_at: null, executed_at: null, created_at: null
+}
+const selfRequestedWalletFixture = { ...walletFixture, requested_by: { id: 7, name: 'Current' } }
+const approvedWalletFixture = { ...walletFixture, id: 'adjustment-2', status: 'approved' as const }
+const openReconciliationFixture: any = {
+  id: 'case-1', result_type: 'projection_mismatch', projected_balance: '100.00', ledger_balance: '90.00',
+  difference: '10.00', status: 'open', detected_at: '', resolved_at: null, resolved_by: null,
+  resolution_request_id: null, resolved_by_ledger_entry_id: null
+}
+const blockedReconciliationFixture = { ...openReconciliationFixture, id: 'case-blocked', status: 'blocked' as const }
+
+function mountWallet(permissions: string[], adjustments = [walletFixture], reconciliations = [openReconciliationFixture]) {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const currentMemberId = ref<number | null>(1)
+  const Harness = defineComponent({
+    components: { MemberWallet },
+    setup() {
+      return { currentMemberId }
+    },
+    template: '<MemberWallet :member-id="currentMemberId" />'
+  })
+  const app = createApp(Harness)
+  for (const [name, comp] of Object.entries(stubs)) app.component(name, comp)
+  const pinia = createPinia()
+  app.use(pinia)
+  setActivePinia(pinia)
+  setupAuth(app)
+  const user = useUserStore()
+  user.permissions = permissions
+  user.user = { id: 7, name: 'Current', email: 'current@test.com' } as any
+    api.getWalletAdjustments.mockResolvedValue({ data: adjustments, meta: { total: adjustments.length } })
+    api.getWalletReconciliations.mockResolvedValue({ data: reconciliations, meta: { total: reconciliations.length } })
+    api.getWalletAdjustments.mockImplementation(async () => ({ data: adjustments, meta: { total: adjustments.length } }))
+  app.mount(host)
+  const flush = async () => { for (let i = 0; i < 3; i++) { await new Promise(r => setTimeout(r, 0)); await nextTick() } }
+  const button = (text: string) => {
+    const result = Array.from(host.querySelectorAll('button')).find((item) => item.textContent?.trim() === text)
+    expect(result).toBeTruthy()
+    return result as HTMLButtonElement
+  }
+  const input = (index: number) => host.querySelectorAll('input')[index] as HTMLInputElement
+  const textarea = (index: number) => host.querySelectorAll('textarea')[index] as HTMLTextAreaElement
+  const setValue = (element: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+    element.value = value
+    element.dispatchEvent(new Event('input', { bubbles: true }))
+    element.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+  return { host, flush, button, input, textarea, setValue, currentMemberId, unmount: () => app.unmount() }
+}
+
+describe('wallet rendered workflows', () => {
+  const walletPermissions = ['wallets.view', 'wallets.ledger.view', 'wallets.adjust.view', 'wallets.adjust.request', 'wallets.adjust.approve', 'wallets.reconcile.view', 'wallets.reconcile.resolve']
+
+  it('creates credit and debit adjustments with string amounts and rejects invalid decimal forms', async () => {
+    const view = mountWallet(walletPermissions, [])
+    await view.flush()
+    view.button('Create adjustment').click()
+    await view.flush()
+    view.setValue(view.input(0), '12.34')
+    await view.flush()
+    view.setValue(view.textarea(0), 'credit reason')
+    await view.flush()
+    view.button('Submit').click()
+    await view.flush()
+    expect(api.createWalletAdjustment).toHaveBeenCalledTimes(1)
+    expect(api.createWalletAdjustment.mock.calls[0][1]).toEqual({ direction: 'credit', amount: '12.34', reason: 'credit reason' })
+    expect(typeof api.createWalletAdjustment.mock.calls[0][1].amount).toBe('string')
+
+    view.unmount()
+    const debitView = mountWallet(walletPermissions, [])
+    await debitView.flush()
+    debitView.button('Create adjustment').click()
+    await debitView.flush()
+    const direction = debitView.host.querySelector('select') as HTMLSelectElement
+    direction.value = 'debit'
+    direction.dispatchEvent(new Event('change', { bubbles: true }))
+    debitView.setValue(debitView.input(0), '1.23')
+    await debitView.flush()
+    debitView.setValue(debitView.textarea(0), 'debit reason')
+    await debitView.flush()
+    debitView.button('Submit').click()
+    await debitView.flush()
+    expect(api.createWalletAdjustment).toHaveBeenCalledTimes(2)
+    expect(api.createWalletAdjustment.mock.calls[1][1]).toEqual({ direction: 'debit', amount: '1.23', reason: 'debit reason' })
+
+    for (const amount of ['0.00', '-1.00', '1e2']) {
+      debitView.button('Create adjustment').click()
+      await debitView.flush()
+      debitView.setValue(debitView.input(0), amount)
+      debitView.setValue(debitView.textarea(0), 'invalid reason')
+      debitView.button('Submit').click()
+      await debitView.flush()
+    }
+    expect(api.createWalletAdjustment).toHaveBeenCalledTimes(2)
+    debitView.unmount()
+  })
+
+  it('approves, rejects, cancels, and executes rendered adjustment actions', async () => {
+    const view = mountWallet(walletPermissions, [walletFixture, selfRequestedWalletFixture, approvedWalletFixture])
+    await view.flush()
+    view.button('Approve').click()
+    await view.flush()
+    view.button('Submit').click()
+    await view.flush()
+    expect(api.approveWalletAdjustment).toHaveBeenCalledWith(1, 'adjustment-1', { reason: '' }, expect.any(String))
+
+    view.button('Reject').click()
+    await view.flush()
+    view.setValue(view.textarea(0), 'reject reason')
+    await view.flush()
+    view.button('Submit').click()
+    await view.flush()
+    expect(api.rejectWalletAdjustment).toHaveBeenCalledWith(1, 'adjustment-1', { reason: 'reject reason' }, expect.any(String))
+
+    const secondView = mountWallet(walletPermissions, [selfRequestedWalletFixture, approvedWalletFixture])
+    await secondView.flush()
+    secondView.button('Cancel').click()
+    await secondView.flush()
+    expect(api.cancelWalletAdjustment).toHaveBeenCalledWith(1, 'adjustment-1', expect.any(String))
+    secondView.button('Execute').click()
+    await secondView.flush()
+    expect(api.executeWalletAdjustment).toHaveBeenCalledWith(1, 'adjustment-2', expect.any(String))
+    view.unmount()
+    secondView.unmount()
+  })
+
+  it('prevents self approval, hides blocked resolution, and submits reason only', async () => {
+    const view = mountWallet(walletPermissions, [selfRequestedWalletFixture], [blockedReconciliationFixture, openReconciliationFixture])
+    await view.flush()
+    expect(view.host.textContent).not.toContain('Approve')
+    expect(view.host.textContent).not.toContain('case-blocked')
+    const resolveButtons = Array.from(view.host.querySelectorAll('button')).filter((button) => button.textContent?.trim() === 'Resolve')
+    expect(resolveButtons).toHaveLength(1)
+    resolveButtons[0].click()
+    await view.flush()
+    view.setValue(view.textarea(0), 'resolve reason')
+    await view.flush()
+    view.button('Submit').click()
+    await view.flush()
+    expect(api.resolveWalletReconciliation).toHaveBeenCalledTimes(1)
+    expect(api.resolveWalletReconciliation.mock.calls[0][2]).toEqual({ reason: 'resolve reason' })
+    expect(api.resolveWalletReconciliation.mock.calls[0][2]).not.toHaveProperty('amount')
+    expect(api.resolveWalletReconciliation.mock.calls[0][2]).not.toHaveProperty('direction')
+    expect(api.resolveWalletReconciliation.mock.calls[0][2]).not.toHaveProperty('currency')
+    expect(api.resolveWalletReconciliation.mock.calls[0][2]).not.toHaveProperty('target_balance')
+    expect(api.resolveWalletReconciliation.mock.calls[0][2]).not.toHaveProperty('repair_method')
+    expect(api.resolveWalletReconciliation.mock.calls[0][2]).not.toHaveProperty('force_resolve')
+    view.unmount()
+  })
+
+  it('guards duplicate submit and reuses, changes, and clears idempotency keys', async () => {
+    let rejectRequest: (error: unknown) => void
+    api.createWalletAdjustment.mockImplementationOnce(() => {
+      const promise = new Promise((_, reject) => { rejectRequest = reject })
+      promise.catch(() => {})
+      return promise
+    })
+    api.createWalletAdjustment.mockImplementationOnce(() => Promise.resolve({ data: {} }))
+    api.createWalletAdjustment.mockImplementationOnce(() => Promise.resolve({ data: {} }))
+    const view = mountWallet(walletPermissions, [])
+    await view.flush()
+    view.button('Create adjustment').click()
+    await view.flush()
+    view.setValue(view.input(0), '12.34')
+    await view.flush()
+    view.setValue(view.textarea(0), 'retry reason')
+    await view.flush()
+    view.button('Submit').click()
+    view.button('Submit').click()
+    expect(api.createWalletAdjustment).toHaveBeenCalledTimes(1)
+    const firstKey = api.createWalletAdjustment.mock.calls[0][2]
+    rejectRequest!({ response: { status: 500 } })
+    await view.flush()
+    await new Promise(r => setTimeout(r, 0))
+    view.button('Submit').click()
+    await view.flush()
+    expect(api.createWalletAdjustment).toHaveBeenCalledTimes(2)
+    expect(api.createWalletAdjustment.mock.calls[1][2]).toBe(firstKey)
+
+    view.button('Create adjustment').click()
+    await view.flush()
+    view.setValue(view.input(0), '13.34')
+    await view.flush()
+    view.setValue(view.textarea(0), 'changed reason')
+    await view.flush()
+    view.button('Submit').click()
+    await view.flush()
+    expect(api.createWalletAdjustment.mock.calls[2][2]).not.toBe(firstKey)
+
+    const successKey = api.createWalletAdjustment.mock.calls.at(-1)![2]
+    view.button('Create adjustment').click()
+    await view.flush()
+    view.setValue(view.input(0), '14.34')
+    await view.flush()
+    view.setValue(view.textarea(0), 'success reason')
+    await view.flush()
+    view.button('Submit').click()
+    await view.flush()
+    expect(api.createWalletAdjustment.mock.calls.at(-1)![2]).not.toBe(successKey)
+    view.unmount()
+  })
+
+  it('clears forms and keys, closes dialogs, and ignores stale member responses', async () => {
+    let resolveA: (value: unknown) => void
+    api.createWalletAdjustment.mockRejectedValueOnce({ response: { status: 500 } })
+    api.getWalletSummary.mockImplementation((memberId: number) => memberId === 1
+      ? new Promise((resolve) => { resolveA = resolve })
+      : Promise.resolve({ data: { id: 'wallet-2', currency: 'USD', balance: '200.00', status: 'active', created_at: '', updated_at: '' } }))
+    const view = mountWallet(walletPermissions, [])
+    await view.flush()
+    resolveA!({ data: { id: 'wallet-1', currency: 'USD', balance: '100.00', status: 'active', created_at: '', updated_at: '' } })
+    await view.flush()
+    view.button('Create adjustment').click()
+    await view.flush()
+    view.setValue(view.input(0), '12.34')
+    view.setValue(view.textarea(0), 'abandoned reason')
+    view.button('Submit').click()
+    await view.flush()
+    view.currentMemberId.value = 2
+    await view.flush()
+    expect(view.host.textContent).not.toContain('Create wallet adjustment')
+    expect(view.host.querySelectorAll('input')[0]?.value).not.toBe('12.34')
+    expect(view.host.textContent).toContain('200.00')
+    expect(view.host.textContent).not.toContain('100.00')
+    view.unmount()
+  })
+
+  it('does not call unauthorized wallet actions', async () => {
+    const view = mountWallet(['wallets.view'], [walletFixture], [openReconciliationFixture])
+    await view.flush()
+    expect(view.host.textContent).not.toContain('Create adjustment')
+    expect(view.host.textContent).not.toContain('Approve')
+    expect(view.host.textContent).not.toContain('Reject')
+    expect(view.host.textContent).not.toContain('Cancel')
+    expect(view.host.textContent).not.toContain('Execute')
+    expect(view.host.textContent).not.toContain('Resolve')
+    expect(api.createWalletAdjustment).not.toHaveBeenCalled()
+    expect(api.approveWalletAdjustment).not.toHaveBeenCalled()
+    expect(api.rejectWalletAdjustment).not.toHaveBeenCalled()
+    expect(api.cancelWalletAdjustment).not.toHaveBeenCalled()
+    expect(api.executeWalletAdjustment).not.toHaveBeenCalled()
+    expect(api.resolveWalletReconciliation).not.toHaveBeenCalled()
+    view.unmount()
+  })
+
+  it('ignores stale 403, 404, 409, and 422 wallet responses', async () => {
+    for (const status of [403, 404, 409, 422]) {
+      let rejectA: (error: unknown) => void
+      api.getWalletSummary.mockReturnValueOnce(new Promise((_, reject) => { rejectA = reject }))
+      api.getWalletSummary.mockResolvedValueOnce({ data: { id: 'wallet-2', currency: 'USD', balance: `${status}.00`, status: 'active', created_at: '', updated_at: '' } })
+      const view = mountWallet(walletPermissions, [])
+      await view.flush()
+      view.currentMemberId.value = 2
+      await view.flush()
+      rejectA!({ response: { status } })
+      await view.flush()
+      expect(view.host.textContent).toContain(`${status}.00`)
+      expect(view.host.textContent).not.toContain('Wallet information could not be loaded.')
+      view.unmount()
+    }
   })
 })
 
