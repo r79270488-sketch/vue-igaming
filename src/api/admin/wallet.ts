@@ -23,7 +23,7 @@ export type ReconciliationStatus =
   'open' | 'investigating' | 'resolution_pending' | 'resolved' | 'blocked'
 
 export interface WalletSummary {
-  id: number
+  id: string
   currency: string
   balance: string
   status: WalletStatus
@@ -32,7 +32,7 @@ export interface WalletSummary {
 }
 
 export interface WalletLedgerEntry {
-  id: number
+  id: string
   direction: WalletDirection
   amount: string
   balance_before: string
@@ -56,7 +56,7 @@ export interface WalletAdjustment {
   status: WalletAdjustmentStatus
   requested_by: { id: number; name: string | null }
   approved_by: { id: number; name: string | null } | null
-  resulting_ledger_entry_id: number | null
+  resulting_ledger_entry_id: string | null
   expires_at: string
   requested_at: string
   approved_at: string | null
@@ -75,7 +75,7 @@ export interface WalletReconciliationCase {
   resolved_at: string | null
   resolved_by: string | null
   resolution_request_id: string | null
-  resolved_by_ledger_entry_id: number | null
+  resolved_by_ledger_entry_id: string | null
 }
 
 export interface WalletPageQuery {

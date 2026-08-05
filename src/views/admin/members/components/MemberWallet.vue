@@ -37,6 +37,9 @@
         @click="openReason('unfreeze')"
         >Unfreeze</el-button
       >
+      <el-button v-hasPermi="['wallets.adjust.request']" size="small" @click="openAdjustment"
+        >Create adjustment</el-button
+      >
       <el-button
         v-hasPermi="['wallets.reconcile.view']"
         size="small"
@@ -52,7 +55,11 @@
         <el-table v-loading="ledgerLoading" :data="ledger" border size="small">
           <el-table-column prop="created_at" label="Time" width="170" />
           <el-table-column prop="operation_type" label="Operation" min-width="150" />
-          <el-table-column prop="direction" label="Direction" width="100" />
+          <el-table-column prop="direction" label="Direction" width="100">
+            <template #default="{ row }">
+              <el-tag :type="row.direction === 'credit' ? 'success' : 'danger'" size="small">{{ row.direction }}</el-tag>
+            </template>
+          </el-table-column>
           <el-table-column prop="amount" label="Amount" width="130" />
           <el-table-column prop="balance_before" label="Before" width="130" />
           <el-table-column prop="balance_after" label="After" width="130" />
@@ -69,11 +76,51 @@
       <el-tab-pane v-hasPermi="['wallets.adjust.view']" label="Adjustments" name="adjustments">
         <el-table v-loading="adjustmentLoading" :data="adjustments" border size="small">
           <el-table-column prop="requested_at" label="Requested" width="170" />
-          <el-table-column prop="direction" label="Direction" width="100" />
+          <el-table-column prop="direction" label="Direction" width="100">
+            <template #default="{ row }">
+              <el-tag :type="row.direction === 'credit' ? 'success' : 'danger'" size="small">{{ row.direction }}</el-tag>
+            </template>
+          </el-table-column>
           <el-table-column prop="amount" label="Amount" width="130" />
           <el-table-column prop="currency" label="Currency" width="100" />
           <el-table-column prop="status" label="Status" width="120" />
           <el-table-column prop="reason" label="Reason" min-width="180" />
+          <el-table-column label="Action" width="180">
+            <template #default="{ row }">
+              <el-button
+                v-if="row.status === 'pending' && row.requested_by.id !== currentAdminId"
+                v-hasPermi="['wallets.adjust.approve']"
+                link
+                type="primary"
+                size="small"
+                @click="openAdjustmentAction(row, 'approve')"
+              >Approve</el-button>
+              <el-button
+                v-if="row.status === 'pending'"
+                v-hasPermi="['wallets.adjust.approve']"
+                link
+                type="danger"
+                size="small"
+                @click="openAdjustmentAction(row, 'reject')"
+              >Reject</el-button>
+              <el-button
+                v-if="row.status === 'pending' && row.requested_by.id === currentAdminId"
+                v-hasPermi="['wallets.adjust.request']"
+                link
+                type="danger"
+                size="small"
+                @click="submitAdjustmentCancel(row)"
+              >Cancel</el-button>
+              <el-button
+                v-if="row.status === 'approved' && wallet.status !== 'frozen'"
+                v-hasPermi="['wallets.adjust.approve']"
+                link
+                type="warning"
+                size="small"
+                @click="submitAdjustmentExecute(row)"
+              >Execute</el-button>
+            </template>
+          </el-table-column>
           <template #empty><el-empty description="No adjustments." /></template>
         </el-table>
         <Pagination
@@ -93,6 +140,19 @@
           <el-table-column prop="result_type" label="Result" min-width="190" />
           <el-table-column prop="status" label="Status" width="140" />
           <el-table-column prop="difference" label="Difference" width="130" />
+          <el-table-column label="Action" width="130">
+            <template #default="{ row }">
+              <el-button
+                v-if="row.status !== 'blocked' && row.status !== 'resolved'"
+                v-hasPermi="['wallets.reconcile.resolve']"
+                link
+                type="primary"
+                size="small"
+                @click="openResolution(row)"
+                >Resolve</el-button
+              >
+            </template>
+          </el-table-column>
           <template #empty><el-empty description="No reconciliation cases." /></template>
         </el-table>
         <Pagination
@@ -128,17 +188,114 @@
         >
       </template>
     </el-dialog>
+
+    <el-dialog
+      v-model="adjustmentVisible"
+      title="Create wallet adjustment"
+      width="420px"
+      @closed="resetAdjustment"
+    >
+      <el-form label-position="top">
+        <el-form-item label="Direction">
+          <el-select v-model="adjustmentForm.direction" style="width: 100%">
+            <el-option label="Credit" value="credit" />
+            <el-option label="Debit" value="debit" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="Amount">
+          <el-input v-model="adjustmentForm.amount" inputmode="decimal" placeholder="0.00" />
+        </el-form-item>
+        <el-form-item label="Reason">
+          <el-input
+            v-model="adjustmentForm.reason"
+            type="textarea"
+            maxlength="500"
+            show-word-limit
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="adjustmentVisible = false">Cancel</el-button>
+        <el-button
+          v-hasPermi="['wallets.adjust.request']"
+          type="primary"
+          :loading="adjustmentSubmitLoading"
+          :disabled="adjustmentForm.amount === '0.00' || adjustmentForm.reason.trim().length < 3 || !/^(0|[1-9][0-9]{0,15})\.[0-9]{2}$/.test(adjustmentForm.amount)"
+          @click="submitAdjustment"
+          >Submit</el-button
+        >
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="adjustmentActionVisible"
+      :title="adjustmentActionType === 'approve' ? 'Approve adjustment' : 'Reject adjustment'"
+      width="420px"
+      @closed="adjustmentActionReason = ''"
+    >
+      <el-input
+        v-model="adjustmentActionReason"
+        type="textarea"
+        maxlength="500"
+        show-word-limit
+        placeholder="Reason (optional for approve, required for reject)"
+      />
+      <template #footer>
+        <el-button @click="adjustmentActionVisible = false">Cancel</el-button>
+        <el-button
+          v-hasPermi="['wallets.adjust.approve']"
+          type="primary"
+          :loading="adjustmentActionLoading"
+          :disabled="adjustmentActionType === 'reject' && adjustmentActionReason.trim().length < 3"
+          @click="submitAdjustmentAction"
+          >Submit</el-button
+        >
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="resolutionVisible"
+      title="Resolve reconciliation case"
+      width="420px"
+      @closed="resolutionReason = ''"
+    >
+      <el-input
+        v-model="resolutionReason"
+        type="textarea"
+        maxlength="500"
+        show-word-limit
+        placeholder="Reason (3–500 characters)"
+      />
+      <template #footer>
+        <el-button @click="resolutionVisible = false">Cancel</el-button>
+        <el-button
+          v-hasPermi="['wallets.reconcile.resolve']"
+          type="primary"
+          :loading="resolutionLoading"
+          :disabled="resolutionReason.trim().length < 3"
+          @click="submitResolution"
+          >Submit</el-button
+        >
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { useUserStore } from '@/store/modules/user'
 import {
   getWalletSummary,
   getWalletLedger,
   getWalletAdjustments,
   scanWalletReconciliation,
   getWalletReconciliations,
+  createWalletAdjustment,
+  approveWalletAdjustment,
+  rejectWalletAdjustment,
+  cancelWalletAdjustment,
+  executeWalletAdjustment,
+  resolveWalletReconciliation,
   freezeWallet,
   unfreezeWallet,
   createIdempotencyKey
@@ -168,12 +325,30 @@ const tab = ref('ledger')
 const reasonVisible = ref(false)
 const reason = ref('')
 const reasonAction = ref<'freeze' | 'unfreeze'>('freeze')
+const adjustmentVisible = ref(false)
+const adjustmentSubmitLoading = ref(false)
+const resolutionVisible = ref(false)
+const resolutionLoading = ref(false)
+const resolutionReason = ref('')
+const selectedCaseId = ref<string | null>(null)
+const adjustmentForm = reactive({
+  direction: 'credit' as 'credit' | 'debit',
+  amount: '',
+  reason: ''
+})
+const currentAdminId = computed(() => useUserStore().getUser?.id)
 const ledgerTotal = ref(0)
 const adjustmentTotal = ref(0)
 const reconciliationTotal = ref(0)
 const ledgerQuery = reactive({ page: 1, per_page: 10 })
 const adjustmentQuery = reactive({ page: 1, per_page: 10 })
 const reconciliationQuery = reactive({ page: 1, per_page: 10 })
+const adjustmentActionVisible = ref(false)
+const adjustmentActionLoading = ref(false)
+const adjustmentActionReason = ref('')
+const adjustmentActionType = ref<'approve' | 'reject'>('approve')
+const selectedAdjustmentId = ref<string | null>(null)
+
 let requestSeq = 0
 
 const invalidate = () => {
@@ -251,6 +426,120 @@ const openReason = (action: 'freeze' | 'unfreeze') => {
   reason.value = ''
   reasonVisible.value = true
 }
+const openAdjustment = () => {
+  adjustmentForm.direction = 'credit'
+  adjustmentForm.amount = ''
+  adjustmentForm.reason = ''
+  adjustmentVisible.value = true
+}
+const resetAdjustment = () => {
+  adjustmentForm.direction = 'credit'
+  adjustmentForm.amount = ''
+  adjustmentForm.reason = ''
+}
+const submitAdjustment = async () => {
+  if (!activeMember() || adjustmentSubmitLoading.value) return
+  const amountPattern = /^(0|[1-9][0-9]{0,15})\.[0-9]{2}$/
+  if (
+    !amountPattern.test(adjustmentForm.amount) ||
+    adjustmentForm.amount === '0.00' ||
+    adjustmentForm.reason.trim().length < 3
+  )
+    return
+  adjustmentSubmitLoading.value = true
+  try {
+    await createWalletAdjustment(
+      props.memberId!,
+      { ...adjustmentForm, reason: adjustmentForm.reason.trim() },
+      createIdempotencyKey()
+    )
+    adjustmentVisible.value = false
+    await loadAdjustments()
+    emit('changed')
+    await loadSummary(requestSeq)
+  } finally {
+    adjustmentSubmitLoading.value = false
+  }
+}
+
+const openAdjustmentAction = (item: WalletAdjustment, type: 'approve' | 'reject') => {
+  selectedAdjustmentId.value = item.id
+  adjustmentActionType.value = type
+  adjustmentActionReason.value = ''
+  adjustmentActionVisible.value = true
+}
+
+const submitAdjustmentAction = async () => {
+  if (!activeMember() || selectedAdjustmentId.value === null || adjustmentActionLoading.value) return
+  if (adjustmentActionType.value === 'reject' && adjustmentActionReason.value.trim().length < 3) return
+  adjustmentActionLoading.value = true
+  try {
+    const key = createIdempotencyKey()
+    if (adjustmentActionType.value === 'approve') {
+      await approveWalletAdjustment(props.memberId!, selectedAdjustmentId.value, { reason: adjustmentActionReason.value.trim() }, key)
+    } else {
+      await rejectWalletAdjustment(props.memberId!, selectedAdjustmentId.value, { reason: adjustmentActionReason.value.trim() }, key)
+    }
+    adjustmentActionVisible.value = false
+    await loadAdjustments()
+    emit('changed')
+    await loadSummary(requestSeq)
+    await loadLedger()
+  } finally {
+    adjustmentActionLoading.value = false
+  }
+}
+
+const submitAdjustmentCancel = async (item: WalletAdjustment) => {
+  if (!activeMember()) return
+  try {
+    await cancelWalletAdjustment(props.memberId!, item.id, createIdempotencyKey())
+    await loadAdjustments()
+  } catch {}
+}
+
+const submitAdjustmentExecute = async (item: WalletAdjustment) => {
+  if (!activeMember()) return
+  try {
+    await executeWalletAdjustment(props.memberId!, item.id, createIdempotencyKey())
+    await loadAdjustments()
+    emit('changed')
+    await loadSummary(requestSeq)
+    await loadLedger()
+  } catch {}
+}
+
+const openResolution = (item: WalletReconciliationCase) => {
+  selectedCaseId.value = item.id
+  resolutionReason.value = ''
+  resolutionVisible.value = true
+}
+const submitResolution = async () => {
+  if (
+    !activeMember() ||
+    selectedCaseId.value === null ||
+    resolutionLoading.value ||
+    resolutionReason.value.trim().length < 3
+  )
+    return
+  resolutionLoading.value = true
+  try {
+    await resolveWalletReconciliation(
+      props.memberId!,
+      selectedCaseId.value,
+      { reason: resolutionReason.value.trim() },
+      createIdempotencyKey()
+    )
+    resolutionVisible.value = false
+    await loadReconciliations()
+    await loadAdjustments()
+    await loadLedger()
+    emit('changed')
+    await loadSummary(requestSeq)
+  } finally {
+    resolutionLoading.value = false
+  }
+}
 const submitReason = async () => {
   if (!activeMember() || reason.value.trim().length < 3 || mutationLoading.value) return
   mutationLoading.value = true
@@ -281,7 +570,15 @@ const scan = async () => {
 const resetState = () => {
   invalidate()
   reasonVisible.value = false
+  adjustmentVisible.value = false
+  adjustmentActionVisible.value = false
+  resolutionVisible.value = false
+  selectedCaseId.value = null
+  selectedAdjustmentId.value = null
   reason.value = ''
+  resolutionReason.value = ''
+  adjustmentActionReason.value = ''
+  resetAdjustment()
   wallet.value = null
   ledger.value = []
   adjustments.value = []
