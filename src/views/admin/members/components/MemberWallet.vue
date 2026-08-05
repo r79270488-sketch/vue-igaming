@@ -486,6 +486,7 @@ const submitAdjustment = async () => {
     await loadAdjustments()
     emit('changed')
     await loadSummary(requestSeq)
+  } catch {
   } finally {
     adjustmentSubmitLoading.value = false
   }
