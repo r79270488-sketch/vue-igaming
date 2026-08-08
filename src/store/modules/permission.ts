@@ -13,7 +13,12 @@ export const componentAllowlist: Record<string, () => Promise<any>> = {
   'staff.index': () => import('@/views/admin/staff/index.vue'),
   'roles.index': () => import('@/views/admin/roles/index.vue'),
   'permissions.index': () => import('@/views/admin/permissions/index.vue'),
-  'members.index': () => import('@/views/admin/members/index.vue')
+  'members.index': () => import('@/views/admin/members/index.vue'),
+  'payments.providers': () => import('@/views/admin/payments/providers.vue'),
+  'payments.channels': () => import('@/views/admin/payments/channels.vue'),
+  'payments.deposits': () => import('@/views/admin/payments/operations.vue'),
+  'payments.withdrawals': () => import('@/views/admin/payments/operations.vue'),
+  'payments.operations': () => import('@/views/admin/payments/operations.vue')
 }
 
 export interface PermissionState {
@@ -53,6 +58,18 @@ export const usePermissionStore = defineStore('permission', {
         }
 
         const adminRoutes = convertNavigationToRoutes(navItems, '/admin')
+        const paymentRoutes: AppRouteRecordRaw = {
+          path: '/admin/payments',
+          name: 'payments',
+          redirect: '/admin/payments/providers',
+          meta: { title: 'Payment', icon: 'money', permission: 'payments.channels.view' },
+          children: [
+            { path: 'providers', name: 'payments.providers', component: componentAllowlist['payments.providers'], meta: { title: 'Providers', permission: 'payments.channels.view' } },
+            { path: 'channels', name: 'payments.channels', component: componentAllowlist['payments.channels'], meta: { title: 'Channels', permission: 'payments.channels.view' } },
+            { path: 'deposits', name: 'payments.deposits', component: componentAllowlist['payments.operations'], meta: { title: 'Deposits', permission: 'deposits.view' } },
+            { path: 'withdrawals', name: 'payments.withdrawals', component: componentAllowlist['payments.operations'], meta: { title: 'Withdrawals', permission: 'withdrawals.view' } }
+          ]
+        }
 
         const layoutComponent = () => import('@/layout/Layout.vue')
 
@@ -66,7 +83,7 @@ export const usePermissionStore = defineStore('permission', {
               title: 'Admin',
               hidden: true
             },
-            children: adminRoutes as any
+            children: adminRoutes.concat(paymentRoutes) as any
           }
         ]
 

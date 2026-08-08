@@ -1,0 +1,26 @@
+# Phase 8D Tenant Admin Payment Frontend Implementation
+
+- Frontend baseline: `9fec53ec9a51535600479e9a11318afc68d1379f`
+- Backend authority: `ebaa881a1fc74fed8db69dc2f7971982fab1ca28`
+- Backend routes used: `/admin/payments/providers`, `/admin/payments/providers/{provider}`, `/admin/payments/channels`, channel enable/disable and credentials routes, `/admin/deposits` and lifecycle routes, `/admin/withdrawals` and lifecycle routes.
+- Navigation: dynamic Tenant Admin navigation component allowlist supports provider, channel, deposit, and withdrawal views.
+- Provider catalog/configuration: generic data-driven provider cards; safe installation/configuration/enabled state and capabilities; OwnPay fields are API key, gateway, webhook secret, and callback alias; no base URL.
+- Secret handling: secrets are write-only transient form values, never loaded, persisted, logged, or rendered after save.
+- Channels: paginated channel list with server-confirmed enable/disable and safe masked destination display.
+- Deposits/withdrawals: paginated operational lists, status filters, detail drawers, confirmation dialogs, idempotency headers, and refetch after actions.
+- Permissions/auth/errors: existing same-origin admin Axios client and Tenant Admin bearer session are reused; backend 401/403/404 handling remains authoritative.
+- Tenant authority: no tenant fields or tenant headers are sent; host/domain resolution remains backend/frontend deployment authority.
+- Tests: focused payment tests pass (2 tests); broader suite passes (7 files, 72 tests).
+- TypeScript: PASS.
+- Lint: PASS.
+- Production build: PASS.
+- TypeScript/lint/tests/build: all completed sequentially with constrained memory settings.
+- Backend modifications: NO
+- Frontend secrets: NO
+- direct OwnPay API from browser: NO
+- direct GSPay: NO
+- direct JayaPay: NO
+- AgentPay: NOT IMPLEMENTED
+- automated USDT: NOT IMPLEMENTED
+- Member payment frontend: NOT IMPLEMENTED
+- Platform Admin payment frontend: NOT IMPLEMENTED
