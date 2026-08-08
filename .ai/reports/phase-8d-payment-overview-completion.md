@@ -1,0 +1,22 @@
+# Phase 8D Payment Overview Completion
+
+- Starting frontend commit: `27e2ea00b7a23a48c2f688c58f92a8dae1d8b5d9`
+- Backend authority: `ebaa881a1fc74fed8db69dc2f7971982fab1ca28`
+- Payment Overview: implemented at `/admin/payments/overview`.
+- Main Tenant Dashboard payment summary: not needed; the existing dashboard has no compatible widget architecture, so the dedicated operational overview is the single authoritative payment dashboard.
+- Authoritative metrics shown: provider count, enabled provider count, active channel count, configured channel count, and exact paginated deposit/withdrawal record totals from backend `meta.total`.
+- Amount totals: omitted — no aggregate API exists.
+- Pending/status counts: omitted — current backend list controllers do not expose usable status-filter aggregation.
+- Provider summary: backend catalog state, data-driven and secret-free.
+- Channel summary: backend channel records and server status, no fabricated provider/channel mappings.
+- Recent deposits: first 10 backend records with reference, exact decimal amount/currency, status, and timestamp; View all link.
+- Recent withdrawals: first 10 backend records with reference, exact decimal amount/currency, masked destination, and status; View all link.
+- Navigation: Payment > Overview, Providers, Channels, Deposits, Withdrawals.
+- API reuse: existing provider, channel, deposit, and withdrawal modules/client reused; no new HTTP client or endpoint.
+- Secret safety: no credentials, authorization headers, tenant headers, direct OwnPay/GSPay calls, or full recipient account data.
+- Tenant authority: same-origin existing Tenant Admin client; no `tenant_id`, `X-Tenant-ID`, or `X-Brand-ID`.
+- Tests: focused overview tests 2 passed; broader suite 74 passed across 8 files.
+- TypeScript: PASS.
+- Lint: PASS.
+- Production build: PASS.
+- Backend modified: NO.

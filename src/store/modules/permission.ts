@@ -14,6 +14,7 @@ export const componentAllowlist: Record<string, () => Promise<any>> = {
   'roles.index': () => import('@/views/admin/roles/index.vue'),
   'permissions.index': () => import('@/views/admin/permissions/index.vue'),
   'members.index': () => import('@/views/admin/members/index.vue'),
+  'payments.overview': () => import('@/views/admin/payments/overview.vue'),
   'payments.providers': () => import('@/views/admin/payments/providers.vue'),
   'payments.channels': () => import('@/views/admin/payments/channels.vue'),
   'payments.deposits': () => import('@/views/admin/payments/operations.vue'),
@@ -61,9 +62,10 @@ export const usePermissionStore = defineStore('permission', {
         const paymentRoutes: AppRouteRecordRaw = {
           path: '/admin/payments',
           name: 'payments',
-          redirect: '/admin/payments/providers',
+          redirect: '/admin/payments/overview',
           meta: { title: 'Payment', icon: 'money', permission: 'payments.channels.view' },
           children: [
+            { path: 'overview', name: 'payments.overview', component: componentAllowlist['payments.overview'], meta: { title: 'Overview', permission: 'payments.channels.view' } },
             { path: 'providers', name: 'payments.providers', component: componentAllowlist['payments.providers'], meta: { title: 'Providers', permission: 'payments.channels.view' } },
             { path: 'channels', name: 'payments.channels', component: componentAllowlist['payments.channels'], meta: { title: 'Channels', permission: 'payments.channels.view' } },
             { path: 'deposits', name: 'payments.deposits', component: componentAllowlist['payments.operations'], meta: { title: 'Deposits', permission: 'deposits.view' } },
