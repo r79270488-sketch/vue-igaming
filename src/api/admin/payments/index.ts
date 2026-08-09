@@ -41,7 +41,7 @@ export interface PaymentChannel {
   status: string
 }
 export interface PaymentActionResponse<T> { data: T }
-export interface PaymentPageQuery { page?: number; per_page?: number; status?: string; search?: string }
+export interface PaymentPageQuery { page?: number; per_page?: number }
 export interface PaymentRecord {
   id: string
   reference_no: string
@@ -69,8 +69,10 @@ export const disablePaymentChannel = (id: string, key: string) => request.post<{
 export const rotatePaymentChannelCredentials = (id: string, data: { provider_code: string; credentials: Record<string, string>; callback_alias: string }, key: string) => request.put<{ data: PaymentChannel }>({ url: `/admin/payments/channels/${encodeURIComponent(id)}/credentials`, data, ...headers(key) })
 export const getDeposits = (params: PaymentPageQuery) => request.get<PaginatedResponse<PaymentRecord>>({ url: '/admin/deposits', params: params as Record<string, unknown> })
 export const getDeposit = (id: string) => request.get<{ data: PaymentRecord }>({ url: `/admin/deposits/${encodeURIComponent(id)}` })
-export const actOnDeposit = (id: string, action: 'review' | 'approve' | 'reject' | 'cancel', data: Record<string, string>, key: string) => request.post<{ data: PaymentRecord }>({ url: `/admin/deposits/${encodeURIComponent(id)}/${action}`, data, ...headers(key) })
+export type PaymentActionData = Record<string, unknown>
+
+export const actOnDeposit = (id: string, action: 'review' | 'approve' | 'reject' | 'cancel', data: PaymentActionData, key: string) => request.post<{ data: PaymentRecord }>({ url: `/admin/deposits/${encodeURIComponent(id)}/${action}`, data, ...headers(key) })
 export const getWithdrawals = (params: PaymentPageQuery) => request.get<PaginatedResponse<PaymentRecord>>({ url: '/admin/withdrawals', params: params as Record<string, unknown> })
 export const getWithdrawal = (id: string) => request.get<{ data: PaymentRecord }>({ url: `/admin/withdrawals/${encodeURIComponent(id)}` })
-export const actOnWithdrawal = (id: string, action: 'review' | 'approve' | 'reject' | 'cancel' | 'manual-completion', data: Record<string, string>, key: string) => request.post<{ data: PaymentRecord }>({ url: `/admin/withdrawals/${encodeURIComponent(id)}/${action}`, data, ...headers(key) })
+export const actOnWithdrawal = (id: string, action: 'review' | 'approve' | 'reject' | 'cancel' | 'manual-completion', data: PaymentActionData, key: string) => request.post<{ data: PaymentRecord }>({ url: `/admin/withdrawals/${encodeURIComponent(id)}/${action}`, data, ...headers(key) })
 export const createIdempotencyKey = () => crypto.randomUUID()

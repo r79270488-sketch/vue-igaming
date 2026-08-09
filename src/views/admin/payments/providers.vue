@@ -11,7 +11,7 @@
             <div class="state-row"><el-tag :type="provider.installation.installed ? 'success' : 'info'">{{ provider.installation.installed ? 'Installed' : 'Available' }}</el-tag><el-tag :type="provider.installation.configured ? 'success' : 'warning'">{{ provider.installation.configured ? 'Configured' : 'Not configured' }}</el-tag><el-tag :type="provider.installation.enabled ? 'success' : 'info'">{{ provider.installation.enabled ? 'Enabled' : 'Disabled' }}</el-tag></div>
             <div class="section-label">Capabilities</div><div class="tag-list"><el-tag v-for="(enabled, capability) in provider.capabilities" v-show="enabled" :key="capability" size="small">{{ capability }}</el-tag></div>
             <div class="section-label">Supported channels</div><div>{{ provider.supported_channels.join(', ') || '—' }}</div>
-            <el-button class="configure-button" type="primary" plain @click="openConfigure(provider)">{{ provider.installation.configured ? 'Update Credentials' : 'Configure' }}</el-button>
+            <el-button v-hasPermi="['payments.channels.credentials.manage']" class="configure-button" type="primary" plain @click="openConfigure(provider)">{{ provider.installation.configured ? 'Update Credentials' : 'Configure' }}</el-button>
           </el-card>
         </el-col>
       </el-row>

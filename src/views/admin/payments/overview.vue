@@ -7,7 +7,7 @@
     <el-alert v-if="error" title="Some payment information could not be loaded." type="warning" show-icon :closable="false" class="overview-alert" />
     <el-row :gutter="16" class="summary-row">
       <el-col :xs="12" :sm="6"><el-card><div class="summary-label">Providers</div><strong>{{ providers.length }}</strong><div>{{ enabledProviders }} enabled</div></el-card></el-col>
-      <el-col :xs="12" :sm="6"><el-card><div class="summary-label">Active Channels</div><strong>{{ activeChannels }}</strong><div>{{ channels.length }} configured</div></el-card></el-col>
+      <el-col :xs="12" :sm="6"><el-card><div class="summary-label">Payment Channels</div><strong>{{ channelTotal }}</strong><div>Total Channels</div></el-card></el-col>
       <el-col :xs="12" :sm="6"><el-card><div class="summary-label">Deposit Records</div><strong>{{ depositTotal }}</strong><div>authoritative records</div></el-card></el-col>
       <el-col :xs="12" :sm="6"><el-card><div class="summary-label">Withdrawal Records</div><strong>{{ withdrawalTotal }}</strong><div>authoritative records</div></el-card></el-col>
     </el-row>
@@ -27,6 +27,7 @@ import { getDeposits, getPaymentChannels, getPaymentProviders, getWithdrawals, t
 
 const providers = ref<PaymentProvider[]>([])
 const channels = ref<PaymentChannel[]>([])
+const channelTotal = ref(0)
 const deposits = ref<PaymentRecord[]>([])
 const withdrawals = ref<PaymentRecord[]>([])
 const depositTotal = ref(0)
@@ -38,10 +39,8 @@ const channelsLoading = ref(false)
 const depositsLoading = ref(false)
 const withdrawalsLoading = ref(false)
 const enabledProviders = computed(() => providers.value.filter((provider) => provider.installation.enabled).length)
-const activeChannels = computed(() => channels.value.filter((channel) => channel.status === 'active').length)
-
 const loadProviders = async () => { providersLoading.value = true; try { providers.value = (await getPaymentProviders()).data || [] } catch { error.value = true } finally { providersLoading.value = false } }
-const loadChannels = async () => { channelsLoading.value = true; try { channels.value = (await getPaymentChannels({ page: 1, per_page: 10 })).data || [] } catch { error.value = true } finally { channelsLoading.value = false } }
+const loadChannels = async () => { channelsLoading.value = true; try { const response = await getPaymentChannels({ page: 1, per_page: 10 }); channels.value = response.data || []; channelTotal.value = response.meta?.total || 0 } catch { error.value = true } finally { channelsLoading.value = false } }
 const loadDeposits = async () => { depositsLoading.value = true; try { const response = await getDeposits({ page: 1, per_page: 10 }); deposits.value = response.data || []; depositTotal.value = response.meta?.total || 0 } catch { error.value = true } finally { depositsLoading.value = false } }
 const loadWithdrawals = async () => { withdrawalsLoading.value = true; try { const response = await getWithdrawals({ page: 1, per_page: 10 }); withdrawals.value = response.data || []; withdrawalTotal.value = response.meta?.total || 0 } catch { error.value = true } finally { withdrawalsLoading.value = false } }
 const load = async () => { loading.value = true; error.value = false; await Promise.all([loadProviders(), loadChannels(), loadDeposits(), loadWithdrawals()]); loading.value = false }
