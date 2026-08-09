@@ -19,7 +19,15 @@ export const componentAllowlist: Record<string, () => Promise<any>> = {
   'payments.channels': () => import('@/views/admin/payments/channels.vue'),
   'payments.deposits': () => import('@/views/admin/payments/operations.vue'),
   'payments.withdrawals': () => import('@/views/admin/payments/operations.vue'),
-  'payments.operations': () => import('@/views/admin/payments/operations.vue')
+  'payments.operations': () => import('@/views/admin/payments/operations.vue'),
+  'gaming.overview': () => import('@/views/admin/gaming/overview.vue'),
+  'gaming.providers': () => import('@/views/admin/gaming/providers.vue'),
+  'gaming.topups': () => import('@/views/admin/gaming/activity.vue'),
+  'gaming.transfers': () => import('@/views/admin/gaming/activity.vue'),
+  'gaming.transactions': () => import('@/views/admin/gaming/activity.vue'),
+  'gaming.rewards': () => import('@/views/admin/gaming/activity.vue'),
+  'gaming.timeline': () => import('@/views/admin/gaming/timeline.vue'),
+  'gaming.provisioning': () => import('@/views/admin/gaming/provisioning.vue')
 }
 
 export interface PermissionState {
@@ -65,11 +73,93 @@ export const usePermissionStore = defineStore('permission', {
           redirect: '/admin/payments/overview',
           meta: { title: 'Payment', icon: 'money', permission: 'payments.channels.view' },
           children: [
-            { path: 'overview', name: 'payments.overview', component: componentAllowlist['payments.overview'], meta: { title: 'Overview', permission: 'payments.channels.view' } },
-            { path: 'providers', name: 'payments.providers', component: componentAllowlist['payments.providers'], meta: { title: 'Providers', permission: 'payments.channels.view' } },
-            { path: 'channels', name: 'payments.channels', component: componentAllowlist['payments.channels'], meta: { title: 'Channels', permission: 'payments.channels.view' } },
-            { path: 'deposits', name: 'payments.deposits', component: componentAllowlist['payments.operations'], meta: { title: 'Deposits', permission: 'deposits.view' } },
-            { path: 'withdrawals', name: 'payments.withdrawals', component: componentAllowlist['payments.operations'], meta: { title: 'Withdrawals', permission: 'withdrawals.view' } }
+            {
+              path: 'overview',
+              name: 'payments.overview',
+              component: componentAllowlist['payments.overview'],
+              meta: { title: 'Overview', permission: 'payments.channels.view' }
+            },
+            {
+              path: 'providers',
+              name: 'payments.providers',
+              component: componentAllowlist['payments.providers'],
+              meta: { title: 'Providers', permission: 'payments.channels.view' }
+            },
+            {
+              path: 'channels',
+              name: 'payments.channels',
+              component: componentAllowlist['payments.channels'],
+              meta: { title: 'Channels', permission: 'payments.channels.view' }
+            },
+            {
+              path: 'deposits',
+              name: 'payments.deposits',
+              component: componentAllowlist['payments.operations'],
+              meta: { title: 'Deposits', permission: 'deposits.view' }
+            },
+            {
+              path: 'withdrawals',
+              name: 'payments.withdrawals',
+              component: componentAllowlist['payments.operations'],
+              meta: { title: 'Withdrawals', permission: 'withdrawals.view' }
+            }
+          ]
+        }
+
+        const gamingRoutes: AppRouteRecordRaw = {
+          path: '/admin/gaming',
+          name: 'gaming',
+          redirect: '/admin/gaming/overview',
+          meta: { title: 'Gaming', icon: 'game', permission: 'gaming.view' },
+          children: [
+            {
+              path: 'overview',
+              name: 'gaming.overview',
+              component: componentAllowlist['gaming.overview'],
+              meta: { title: 'Overview', permission: 'gaming.view' }
+            },
+            {
+              path: 'topups',
+              name: 'gaming.topups',
+              component: componentAllowlist['gaming.topups'],
+              meta: { title: 'Coin Topups', permission: 'gaming.topups.view' }
+            },
+            {
+              path: 'providers',
+              name: 'gaming.providers',
+              component: componentAllowlist['gaming.providers'],
+              meta: { title: 'Providers & Games', permission: 'gaming.providers.view' }
+            },
+            {
+              path: 'transfers',
+              name: 'gaming.transfers',
+              component: componentAllowlist['gaming.transfers'],
+              meta: { title: 'Transfers', permission: 'gaming.transfers.view' }
+            },
+            {
+              path: 'transactions',
+              name: 'gaming.transactions',
+              component: componentAllowlist['gaming.transactions'],
+              meta: { title: 'Game Transactions', permission: 'gaming.transactions.view' }
+            },
+            {
+              path: 'rewards',
+              name: 'gaming.rewards',
+              component: componentAllowlist['gaming.rewards'],
+              meta: { title: 'Rewards', permission: 'gaming.rewards.view' }
+            },
+            {
+              path: 'timeline',
+              name: 'gaming.timeline',
+              component: componentAllowlist['gaming.timeline'],
+              meta: { title: 'Financial Timeline', permission: 'gaming.timeline.view' }
+            },
+            {
+              path: 'provisioning',
+              name: 'gaming.provisioning',
+              component: componentAllowlist['gaming.provisioning'],
+              meta: { title: 'Provisioning Status', permission: 'gaming.provisioning.view' }
+            }
           ]
         }
 
@@ -85,7 +175,7 @@ export const usePermissionStore = defineStore('permission', {
               title: 'Admin',
               hidden: true
             },
-            children: adminRoutes.concat(paymentRoutes) as any
+            children: adminRoutes.concat([paymentRoutes, gamingRoutes]) as any
           }
         ]
 
@@ -118,7 +208,10 @@ export const usePermissionStore = defineStore('permission', {
   persist: false
 })
 
-export function convertNavigationToRoutes(items: NavigationItem[], basePath: string): AppRouteRecordRaw[] {
+export function convertNavigationToRoutes(
+  items: NavigationItem[],
+  basePath: string
+): AppRouteRecordRaw[] {
   return items.flatMap((item) => {
     if (!item.path?.startsWith('/') || item.path.startsWith('//')) return []
     const routePath = basePath + item.path
