@@ -3,6 +3,7 @@ import { ElMessage } from 'element-plus'
 import qs from 'qs'
 import { config } from '@/config/axios/config'
 import { getAccessToken, removeToken } from '@/utils/auth'
+import { getPlatformAccessToken, removePlatformAccessToken } from '@/utils/platformAuth'
 import { resetRouter } from '@/router'
 import { deleteUserCache } from '@/hooks/web/useCache'
 import { useUserStoreWithOut } from '@/store/modules/user'
@@ -46,6 +47,20 @@ export const cleanUnauthorizedSession = () => {
   return unauthorizedCleanup
 }
 
+export const cleanUnauthorizedPlatformSession = () => {
+  if (unauthorizedCleanup) return unauthorizedCleanup
+  unauthorizedCleanup = Promise.resolve().then(() => {
+    const current = window.location.pathname + window.location.search + window.location.hash
+    const redirect = current.startsWith('/platform/') && current !== '/platform/login' ? current : ''
+    removePlatformAccessToken()
+    ElMessage.error('Your Platform Admin session has expired. Please sign in again.')
+    sessionNavigation.redirect(
+      redirect ? `/platform/login?redirect=${encodeURIComponent(redirect)}` : '/platform/login'
+    )
+  })
+  return unauthorizedCleanup
+}
+
 export const resetUnauthorizedCleanup = () => {
   unauthorizedCleanup = null
 }
@@ -67,8 +82,10 @@ service.interceptors.request.use(
     if (isToken && whiteList.some((v) => config.url?.includes(v))) {
       isToken = false
     }
-    if (getAccessToken() && isToken) {
-      config.headers.Authorization = 'Bearer ' + getAccessToken()
+    const isPlatformRequest = config.url?.includes('/platform/') === true
+    const accessToken = isPlatformRequest ? getPlatformAccessToken() : getAccessToken()
+    if (accessToken && isToken) {
+      config.headers.Authorization = 'Bearer ' + accessToken
     }
     if (config.method?.toUpperCase() === 'GET') {
       config.headers['Cache-Control'] = 'no-cache'
@@ -103,8 +120,13 @@ service.interceptors.response.use(
 
     const status = error.response.status
     const responseData = error.response.data as any
+    const isPlatformRequest = error.config?.url?.includes('/platform/') === true
 
     if (status === 401) {
+      if (isPlatformRequest) {
+        if (!isLoginRequest(error)) void cleanUnauthorizedPlatformSession()
+        return Promise.reject(error)
+      }
       if (!isLoginRequest(error)) void cleanUnauthorizedSession()
       return Promise.reject(error)
     }

@@ -44,6 +44,24 @@ const remainingRouter: AppRouteRecordRaw[] = [
     meta: { hidden: true, title: 'Login', noTagsView: true }
   },
   {
+    path: '/platform',
+    redirect: '/platform/tenants',
+    name: 'PlatformRoot',
+    meta: { hidden: true }
+  },
+  {
+    path: '/platform/login',
+    component: () => import('@/views/Platform/PlatformLogin.vue'),
+    name: 'PlatformLogin',
+    meta: { hidden: true, title: 'Platform Admin Login', noTagsView: true }
+  },
+  {
+    path: '/platform/tenants',
+    component: () => import('@/views/Platform/PlatformTenants.vue'),
+    name: 'PlatformTenants',
+    meta: { hidden: true, title: 'Platform Tenants' }
+  },
+  {
     path: '/403',
     component: () => import('@/views/Error/403.vue'),
     name: 'NoAccess',

@@ -1,6 +1,9 @@
 import router, { registerDynamicRoute } from './router'
 import { isRelogin } from '@/config/axios/service'
 import { getAccessToken } from '@/utils/auth'
+import { getPlatformAccessToken } from '@/utils/platformAuth'
+import { isPlatformRoute, platformGuardRedirect } from '@/router/guards'
+import { usePlatformStoreWithOut } from '@/store/modules/platform'
 import { useTitle } from '@/hooks/web/useTitle'
 import { useNProgress } from '@/hooks/web/useNProgress'
 import { usePageLoading } from '@/hooks/web/usePageLoading'
@@ -16,6 +19,28 @@ const whiteList = ['/login']
 router.beforeEach(async (to, _from, next) => {
   start()
   loadStart()
+  if (isPlatformRoute(to.path)) {
+    const platformRedirect = platformGuardRedirect(to.path, Boolean(getPlatformAccessToken()))
+    if (platformRedirect) {
+      next(platformRedirect)
+      return
+    }
+
+    if (to.path !== '/platform/login') {
+      const platformStore = usePlatformStoreWithOut()
+      if (!platformStore.getIsSetAdmin) {
+        try {
+          await platformStore.setPlatformInfoAction()
+        } catch {
+          next('/platform/login')
+          return
+        }
+      }
+    }
+
+    next()
+    return
+  }
   if (getAccessToken()) {
     if (to.path === '/login') {
       next({ path: '/admin' })
