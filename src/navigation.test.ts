@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { componentAllowlist, convertNavigationToRoutes } from '@/store/modules/permission'
+import {
+  buildMenuRoutes,
+  componentAllowlist,
+  convertNavigationToRoutes
+} from '@/store/modules/permission'
 import type { NavigationItem } from '@/api/admin/types'
 
 const fullTree: NavigationItem[] = [
@@ -304,5 +308,74 @@ describe('Tenant admin navigation rendering', () => {
     expect(routes.some((route) => route.name === 'payments')).toBe(false)
     expect(routes.some((route) => route.name === 'gaming')).toBe(false)
     expect(routes.some((route) => route.name === 'members')).toBe(false)
+  })
+
+  it('exposes nested backend navigation as visible menu roots', () => {
+    const menuRoutes = buildMenuRoutes(fullTree, [
+      {
+        path: '/admin',
+        name: 'AdminLayout',
+        meta: { hidden: true },
+        children: []
+      },
+      {
+        path: '/login',
+        name: 'Login',
+        meta: { hidden: true }
+      }
+    ] as AppRouteRecordRaw[])
+
+    expect(menuRoutes.map((route) => route.name)).toEqual([
+      'Login',
+      'dashboard',
+      'administration',
+      'members',
+      'payments',
+      'gaming'
+    ])
+    expect(menuRoutes.find((route) => route.name === 'payments')?.children).toHaveLength(5)
+    expect(menuRoutes.find((route) => route.name === 'gaming')?.children).toHaveLength(7)
+  })
+
+  it('removes a group when all of its children are unauthorized', () => {
+    const menuRoutes = buildMenuRoutes([fullTree[0]], [
+      {
+        path: '/admin',
+        name: 'AdminLayout',
+        meta: { hidden: true },
+        children: []
+      }
+    ] as AppRouteRecordRaw[])
+
+    expect(menuRoutes.map((route) => route.name)).toEqual(['dashboard'])
+    expect(menuRoutes).not.toHaveLength(0)
+  })
+
+  it('keeps every expected owner leaf in the visible menu tree', () => {
+    const menuRoutes = buildMenuRoutes(fullTree, [])
+    const leafNames = (routes: AppRouteRecordRaw[]): string[] =>
+      routes.flatMap((route) =>
+        route.children?.length ? leafNames(route.children) : [String(route.name)]
+      )
+
+    expect(leafNames(menuRoutes)).toEqual([
+      'dashboard',
+      'staff',
+      'roles',
+      'permissions',
+      'members',
+      'payments.overview',
+      'payments.providers',
+      'payments.channels',
+      'payments.deposits',
+      'payments.withdrawals',
+      'gaming.overview',
+      'gaming.topups',
+      'gaming.providers',
+      'gaming.transfers',
+      'gaming.transactions',
+      'gaming.rewards',
+      'gaming.timeline'
+    ])
   })
 })

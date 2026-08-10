@@ -91,7 +91,7 @@ export const usePermissionStore = defineStore('permission', {
           }
         ])
 
-        this.routers = cloneDeep(remainingRouter).concat(processedRoutes)
+        this.routers = buildMenuRoutes(navItems, remainingRouter)
         resolve()
       })
     },
@@ -142,6 +142,15 @@ export function convertNavigationToRoutes(
 
     return route
   })
+}
+
+export function buildMenuRoutes(
+  items: NavigationItem[],
+  staticRoutes: AppRouteRecordRaw[] = remainingRouter
+): AppRouteRecordRaw[] {
+  return cloneDeep(staticRoutes)
+    .filter((route) => route.name !== 'AdminLayout')
+    .concat(convertNavigationToRoutes(items, '/admin'))
 }
 
 export const usePermissionStoreWithOut = () => {
