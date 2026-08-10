@@ -3,14 +3,12 @@
     <header class="platform-tenants__header">
       <div>
         <p class="platform-tenants__eyebrow">Platform Admin</p>
-        <h1>Tenant Management</h1>
-        <p class="platform-tenants__copy"
-          >Operate tenant lifecycle and integration readiness from one console.</p
-        >
+        <h1>Tenant</h1>
+        <p class="platform-tenants__copy">Kelola tenant yang terdaftar di platform SaaS.</p>
       </div>
       <div class="platform-tenants__actions">
-        <el-button type="primary" @click="createVisible = true">Create Tenant</el-button>
-        <el-button plain @click="logout">Sign out</el-button>
+        <el-button type="primary" @click="createVisible = true">Buat Tenant</el-button>
+        <el-button plain @click="logout">Keluar</el-button>
       </div>
     </header>
 
@@ -22,64 +20,66 @@
         show-icon
         :closable="false"
       />
-      <el-empty v-else-if="!tenants.length && !loading" description="No tenants found" />
+      <el-empty v-else-if="!tenants.length && !loading" description="Belum ada tenant" />
       <el-table v-else :data="tenants" row-key="id" stripe>
         <el-table-column prop="name" label="Tenant" min-width="210" />
         <el-table-column prop="slug" label="Slug" min-width="170" />
-        <el-table-column label="Primary domain" min-width="220">
-          <template #default="{ row }">{{ row.primary_domain || 'Not assigned' }}</template>
+        <el-table-column label="Domain Utama" min-width="220">
+          <template #default="{ row }">{{ row.primary_domain || 'Belum ditetapkan' }}</template>
         </el-table-column>
         <el-table-column label="Status" width="130">
           <template #default="{ row }"
-            ><el-tag :type="statusType(row.status)">{{ row.status }}</el-tag></template
+            ><el-tag :type="statusType(row.status)">{{
+              platformStatusLabel(row.status)
+            }}</el-tag></template
           >
         </el-table-column>
         <el-table-column label="Payment" width="150">
           <template #default="{ row }"
             ><el-tag :type="readinessType(row.payment_status)">{{
-              labelize(row.payment_status)
+              platformReadinessLabel(row.payment_status)
             }}</el-tag></template
           >
         </el-table-column>
         <el-table-column label="Gaming" width="150">
           <template #default="{ row }"
             ><el-tag :type="readinessType(row.gaming_status)">{{
-              labelize(row.gaming_status)
+              platformReadinessLabel(row.gaming_status)
             }}</el-tag></template
           >
         </el-table-column>
-        <el-table-column label="Catalog" width="130">
+        <el-table-column label="Katalog" width="130">
           <template #default="{ row }"
             >{{ row.catalog?.providers || 0 }} / {{ row.catalog?.games || 0 }}</template
           >
         </el-table-column>
-        <el-table-column label="Action" width="120" fixed="right">
+        <el-table-column label="Aksi" width="120" fixed="right">
           <template #default="{ row }"
-            ><el-button link type="primary" @click="manage(row.id)">Manage</el-button></template
+            ><el-button link type="primary" @click="manage(row.id)">Kelola</el-button></template
           >
         </el-table-column>
       </el-table>
     </el-card>
 
-    <el-dialog v-model="createVisible" title="Create Tenant" width="520px">
+    <el-dialog v-model="createVisible" title="Buat Tenant" width="520px">
       <el-form :model="createForm" label-position="top">
-        <el-form-item label="Name"><el-input v-model="createForm.name" /></el-form-item>
+        <el-form-item label="Nama"><el-input v-model="createForm.name" /></el-form-item>
         <el-form-item label="Slug"><el-input v-model="createForm.slug" /></el-form-item>
-        <el-form-item label="Primary domain"
+        <el-form-item label="Domain Utama"
           ><el-input v-model="createForm.primary_domain"
         /></el-form-item>
-        <el-form-item label="Currency"
+        <el-form-item label="Mata Uang"
           ><el-input v-model="createForm.default_currency" maxlength="3"
         /></el-form-item>
         <el-form-item label="Locale"
           ><el-input v-model="createForm.default_locale" maxlength="2"
         /></el-form-item>
-        <el-form-item label="Timezone"><el-input v-model="createForm.timezone" /></el-form-item>
+        <el-form-item label="Zona Waktu"><el-input v-model="createForm.timezone" /></el-form-item>
       </el-form>
       <template #footer
-        ><el-button @click="createVisible = false">Cancel</el-button
+        ><el-button @click="createVisible = false">Batal</el-button
         ><el-button type="primary" :loading="creating" @click="createTenant"
-          >Create</el-button
+          >Buat</el-button
         ></template
       >
     </el-dialog>
@@ -93,6 +93,7 @@ import { ElMessage } from 'element-plus'
 import { createPlatformTenant, getPlatformTenants } from '@/api/platform/tenants'
 import { usePlatformStore } from '@/store/modules/platform'
 import type { PlatformTenant } from '@/api/platform/types'
+import { platformReadinessLabel, platformStatusLabel } from './platformTenantLabels'
 
 const router = useRouter()
 const platformStore = usePlatformStore()
@@ -110,7 +111,6 @@ const createForm = reactive({
   timezone: 'UTC'
 })
 
-const labelize = (value?: string | null) => (value || 'not configured').replaceAll('_', ' ')
 const statusType = (value?: string) =>
   value === 'active' ? 'success' : value === 'suspended' ? 'warning' : 'info'
 const readinessType = (value?: string) =>
