@@ -11,6 +11,10 @@ export interface LoginResponse {
   permissions: PermissionInfo[]
 }
 
+export interface TenantLoginResponse {
+  data: LoginResponse
+}
+
 export interface AdminInfo {
   id: number
   name: string

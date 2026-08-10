@@ -51,7 +51,7 @@ import { ref, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
-import { login as loginApi } from '@/api/admin/auth'
+import { extractTenantLoginPayload, login as loginApi } from '@/api/admin/auth'
 import { setToken } from '@/utils/auth'
 import { safeRedirect } from '@/utils/safeRedirect'
 
@@ -82,10 +82,9 @@ const handleLogin = async () => {
     if (!valid) return
     loading.value = true
     try {
-      const res = await loginApi({ email: loginForm.email, password: loginForm.password })
-      const token = res?.token
-      if (!token) throw new Error('No token received')
-      setToken(token)
+      const response = await loginApi({ email: loginForm.email, password: loginForm.password })
+      const payload = extractTenantLoginPayload(response)
+      setToken(payload.token)
       await router.replace(safeRedirect(route.query.redirect, '/admin'))
     } catch (error: any) {
       const msg = error?.response?.data?.error?.message || error?.message || 'Login failed'

@@ -1,8 +1,14 @@
 import request from '@/config/axios'
-import type { LoginRequest, LoginResponse, AdminProfile, NavigationItem } from './types'
+import type { LoginRequest, TenantLoginResponse, LoginResponse, AdminProfile, NavigationItem } from './types'
 
 export const login = (data: LoginRequest) => {
-  return request.post<LoginResponse>({ url: '/admin/auth/login', data })
+  return request.post<TenantLoginResponse>({ url: '/admin/auth/login', data })
+}
+
+export const extractTenantLoginPayload = (response: TenantLoginResponse): LoginResponse => {
+  const payload = response.data
+  if (!payload?.token) throw new Error('No token received')
+  return payload
 }
 
 export const logout = () => {

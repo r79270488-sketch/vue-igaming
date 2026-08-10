@@ -3,6 +3,8 @@ import { AxiosError } from 'axios'
 
 const mocks = vi.hoisted(() => ({
   message: vi.fn(),
+  getAccessToken: vi.fn(),
+  getPlatformAccessToken: vi.fn(),
   removeToken: vi.fn(),
   resetRouter: vi.fn(),
   deleteUserCache: vi.fn(),
@@ -11,7 +13,11 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('element-plus', () => ({ ElMessage: { error: mocks.message } }))
-vi.mock('@/utils/auth', () => ({ getAccessToken: vi.fn(), removeToken: mocks.removeToken }))
+vi.mock('@/utils/auth', () => ({ getAccessToken: mocks.getAccessToken, removeToken: mocks.removeToken }))
+vi.mock('@/utils/platformAuth', () => ({
+  getPlatformAccessToken: mocks.getPlatformAccessToken,
+  removePlatformAccessToken: vi.fn()
+}))
 vi.mock('@/router', () => ({ resetRouter: mocks.resetRouter }))
 vi.mock('@/hooks/web/useCache', () => ({ deleteUserCache: mocks.deleteUserCache }))
 vi.mock('@/store/modules/user', () => ({
@@ -47,6 +53,8 @@ const request401 = (url: string) =>
 describe('axios unauthorized interceptor', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.getAccessToken.mockReturnValue(null)
+    mocks.getPlatformAccessToken.mockReturnValue(null)
     resetUnauthorizedCleanup()
     window.history.replaceState({}, '', '/admin/staff?active=1')
     vi.spyOn(sessionNavigation, 'redirect').mockImplementation(() => undefined)
@@ -82,5 +90,27 @@ describe('axios unauthorized interceptor', () => {
     expect(mocks.deleteUserCache).toHaveBeenCalledTimes(0)
     expect(mocks.message).toHaveBeenCalledTimes(0)
     expect(sessionNavigation.redirect).toHaveBeenCalledTimes(0)
+  })
+
+  it('attaches the persisted Tenant token to subsequent admin requests', async () => {
+    mocks.getAccessToken.mockReturnValue('tenant-token')
+    let requestConfig: any
+
+    await service.request({
+      url: '/admin/members',
+      adapter: async (config) => {
+        requestConfig = config
+        return {
+          data: { data: [] },
+          status: 200,
+          statusText: 'OK',
+          headers: {},
+          config,
+          request: { responseType: undefined }
+        }
+      }
+    })
+
+    expect(requestConfig.headers.Authorization).toBe('Bearer tenant-token')
   })
 })
