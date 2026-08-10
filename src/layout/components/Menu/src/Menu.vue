@@ -610,6 +610,19 @@ $prefix-cls: #{$namespace}-menu;
       position: relative;
     }
 
+    .#{$elNamespace}-menu--inline {
+      background-color: var(--left-menu-bg-light-color) !important;
+
+      & > .#{$elNamespace}-menu-item,
+      & > .#{$elNamespace}-sub-menu > .#{$elNamespace}-sub-menu__title {
+        background-color: var(--left-menu-bg-light-color) !important;
+      }
+
+      & > .#{$elNamespace}-menu-item.is-active {
+        background-color: var(--left-menu-bg-active-color) !important;
+      }
+    }
+
     // 设置子菜单的背景颜色
     .#{$elNamespace}-menu {
       .#{$elNamespace}-sub-menu__title,

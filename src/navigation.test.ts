@@ -4,7 +4,11 @@ import {
   componentAllowlist,
   convertNavigationToRoutes
 } from '@/store/modules/permission'
-import { findRouteByPath, resolveMenuPath } from '@/layout/components/Menu/src/menuRoute'
+import {
+  canonicalMenuTargetPath,
+  findRouteByPath,
+  resolveMenuPath
+} from '@/layout/components/Menu/src/menuRoute'
 import type { NavigationItem } from '@/api/admin/types'
 
 const fullTree: NavigationItem[] = [
@@ -399,6 +403,18 @@ describe('Tenant admin navigation rendering', () => {
     expect(result?.fullPath).not.toContain('/admin/gaming/admin/gaming')
     expect(findRouteByPath(routes, '/admin/payments/deposits')?.fullPath).toBe(
       '/admin/payments/deposits'
+    )
+  })
+
+  it('uses the canonical route exactly once for menu clicks', () => {
+    const routes = convertNavigationToRoutes(fullTree, '/admin')
+
+    expect(canonicalMenuTargetPath(routes, '/admin/gaming/overview')).toBe('/admin/gaming/overview')
+    expect(canonicalMenuTargetPath(routes, '/admin/payments/deposits')).toBe(
+      '/admin/payments/deposits'
+    )
+    expect(canonicalMenuTargetPath(routes, '/admin/gaming/overview')).not.toContain(
+      '/admin/gaming/admin/gaming'
     )
   })
 })

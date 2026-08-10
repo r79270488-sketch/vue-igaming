@@ -53,6 +53,9 @@ export const findRouteByPath = (
   }
 }
 
+export const canonicalMenuTargetPath = (routes: AppRouteRecordRaw[], targetPath: string): string =>
+  findRouteByPath(routes, targetPath)?.fullPath || normalizeMenuTargetPath(targetPath)
+
 export const getRootMenuRoute = (
   routes: AppRouteRecordRaw[],
   targetPath: string
