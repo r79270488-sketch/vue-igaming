@@ -6,7 +6,7 @@
     >
     <el-alert
       v-if="error"
-      title="Gaming API is unavailable. Showing safe operational mock data."
+      title="Gaming data is unavailable. Please refresh or try again later."
       type="info"
       show-icon
       :closable="false"
@@ -31,12 +31,12 @@
             ></template
           ><el-timeline
             ><el-timeline-item
-              v-for="item in timeline"
-              :key="item.time + item.title"
-              :timestamp="item.time"
+               v-for="item in timeline"
+               :key="item.source_public_id || item.ledger?.id || item.timestamp"
+               :timestamp="item.timestamp"
               placement="top"
-              ><strong>{{ item.title }}</strong
-              ><div class="muted">{{ item.detail }}</div></el-timeline-item
+               ><strong>{{ item.source_type || item.operation_type || 'Wallet entry' }}</strong
+               ><div class="muted">{{ item.amount }} {{ item.status }}</div></el-timeline-item
             ></el-timeline
           ></el-card
         ></el-col
@@ -45,17 +45,9 @@
         ><el-card v-loading="loading"
           ><template #header
             ><div class="section-header"
-              ><span>Platform Provisioning</span
-              ><router-link to="/admin/gaming/provisioning">View status</router-link></div
+               ><span>Platform Provisioning</span></div
             ></template
-          ><div v-for="item in provisioning" :key="item.name" class="status-row"
-            ><div
-              ><strong>{{ item.name }}</strong
-              ><span>{{ item.detail }}</span></div
-            ><el-tag :type="item.status === 'Ready' ? 'success' : 'warning'">{{
-              item.status
-            }}</el-tag></div
-          ></el-card
+           ><div class="muted">Provisioning is operated by the platform boundary.</div></el-card
         ></el-col
       >
     </el-row>
@@ -64,31 +56,26 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import {
-  getGamingProvisioning,
-  getGamingSummary,
-  getGamingTimeline,
+  getGamingOverview,
   type GamingSummary,
-  type ProvisioningItem
+  type GamingTimelineItem
 } from '@/api/admin/gaming'
 const loading = ref(false)
 const error = ref(false)
 const summary = ref<GamingSummary>({
   active_players: 0,
-  total_balance: '0.00',
-  today_turnover: '0.00',
+  turnover: '0.00',
   pending_transfers: 0,
   pending_rewards: 0
 })
-const provisioning = ref<ProvisioningItem[]>([])
-const timeline = ref<{ time: string; title: string; detail: string }[]>([])
+const timeline = ref<GamingTimelineItem[]>([])
 const cards = computed(() => [
   {
     label: 'Active players',
     value: summary.value.active_players.toLocaleString(),
     detail: 'currently online'
   },
-  { label: 'Gaming balance', value: summary.value.total_balance, detail: 'USD across wallets' },
-  { label: 'Today turnover', value: summary.value.today_turnover, detail: 'settled + open' },
+  { label: 'Settled turnover', value: summary.value.turnover, detail: 'normalized game history' },
   {
     label: 'Pending actions',
     value: summary.value.pending_transfers + summary.value.pending_rewards,
@@ -99,11 +86,8 @@ const load = async () => {
   loading.value = true
   error.value = false
   try {
-    ;[summary.value, provisioning.value, timeline.value] = await Promise.all([
-      getGamingSummary(),
-      getGamingProvisioning(),
-      getGamingTimeline()
-    ])
+      const summaryResponse = await getGamingOverview()
+      summary.value = summaryResponse.data
   } catch {
     error.value = true
   } finally {

@@ -38,8 +38,7 @@
           ></el-table-column
         ><el-table-column prop="created_at" label="Created" min-width="155" /></el-table
       ><template #footer
-        ><span class="muted"
-          >Safe operational data is shown until a gaming endpoint is provisioned.</span
+        ><span v-if="error" class="muted">Gaming data is unavailable. Please refresh or try again later.</span
         ></template
       ></el-card
     ></div
@@ -57,8 +56,9 @@ import {
 } from '@/api/admin/gaming'
 const route = useRoute()
 const loading = ref(false)
+const error = ref(false)
 const rows = ref<GamingRow[]>([])
-const config: Record<string, { title: string; loader: () => Promise<GamingRow[]> }> = {
+const config: Record<string, { title: string; loader: () => Promise<{ data: GamingRow[] }> }> = {
   topups: { title: 'Coin Topups', loader: getGamingTopups },
   transfers: { title: 'Transfers', loader: getGamingTransfers },
   transactions: { title: 'Game Transactions', loader: getGamingTransactions },
@@ -68,8 +68,15 @@ const current = () => config[String(route.name).split('.').pop() || 'topups'] ||
 const title = current().title
 const load = async () => {
   loading.value = true
-  rows.value = await current().loader()
-  loading.value = false
+  error.value = false
+  try {
+    rows.value = (await current().loader()).data
+  } catch {
+    error.value = true
+    rows.value = []
+  } finally {
+    loading.value = false
+  }
 }
 onMounted(load)
 </script>

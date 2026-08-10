@@ -5,14 +5,21 @@
         ><div class="page-header"
           ><span>Financial Timeline</span><el-button @click="load">Refresh</el-button></div
         ></template
-      ><el-timeline
+      ><el-alert
+        v-if="error"
+        title="Gaming timeline data is unavailable. Please refresh or try again later."
+        type="error"
+        show-icon
+        :closable="false"
+        class="mb"
+      /><el-timeline
         ><el-timeline-item
           v-for="item in timeline"
-          :key="item.time + item.title"
-          :timestamp="item.time"
+           :key="item.source_public_id || item.ledger?.id || item.timestamp"
+           :timestamp="item.timestamp"
           placement="top"
-          ><strong>{{ item.title }}</strong
-          ><p>{{ item.detail }}</p></el-timeline-item
+           ><strong>{{ item.source_type || item.operation_type || 'Wallet entry' }}</strong
+           ><p>{{ item.amount }} {{ item.direction || '' }} · {{ item.status }}</p></el-timeline-item
         ></el-timeline
       ></el-card
     ></div
@@ -20,13 +27,28 @@
 </template>
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { getGamingTimeline } from '@/api/admin/gaming'
+import { useRoute } from 'vue-router'
+import { getGamingTimeline, type GamingTimelineItem } from '@/api/admin/gaming'
+const route = useRoute()
 const loading = ref(false)
-const timeline = ref<{ time: string; title: string; detail: string }[]>([])
+const error = ref(false)
+const timeline = ref<GamingTimelineItem[]>([])
 const load = async () => {
   loading.value = true
-  timeline.value = await getGamingTimeline()
-  loading.value = false
+  error.value = false
+  try {
+    const memberId = Number(route.query.member_id)
+    if (!Number.isInteger(memberId) || memberId < 1) {
+      timeline.value = []
+      return
+    }
+    timeline.value = (await getGamingTimeline(memberId)).data
+  } catch {
+    error.value = true
+    timeline.value = []
+  } finally {
+    loading.value = false
+  }
 }
 onMounted(load)
 </script>

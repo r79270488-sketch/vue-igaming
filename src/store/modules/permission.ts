@@ -3,8 +3,10 @@ import { store } from '@/store'
 import { cloneDeep } from 'lodash-es'
 import remainingRouter from '@/router/modules/remaining'
 import { flatMultiLevelRoutes } from '@/utils/routerHelper'
+import { hasPermissionValue } from '@/utils/access'
 import { CACHE_KEY, useCache } from '@/hooks/web/useCache'
 import type { NavigationItem } from '@/api/admin/types'
+import { useUserStoreWithOut } from './user'
 
 const { wsCache } = useCache()
 
@@ -26,8 +28,7 @@ export const componentAllowlist: Record<string, () => Promise<any>> = {
   'gaming.transfers': () => import('@/views/admin/gaming/activity.vue'),
   'gaming.transactions': () => import('@/views/admin/gaming/activity.vue'),
   'gaming.rewards': () => import('@/views/admin/gaming/activity.vue'),
-  'gaming.timeline': () => import('@/views/admin/gaming/timeline.vue'),
-  'gaming.provisioning': () => import('@/views/admin/gaming/provisioning.vue')
+  'gaming.timeline': () => import('@/views/admin/gaming/timeline.vue')
 }
 
 export interface PermissionState {
@@ -154,16 +155,20 @@ export const usePermissionStore = defineStore('permission', {
               component: componentAllowlist['gaming.timeline'],
               meta: { title: 'Financial Timeline', permission: 'gaming.timeline.view' }
             },
-            {
-              path: 'provisioning',
-              name: 'gaming.provisioning',
-              component: componentAllowlist['gaming.provisioning'],
-              meta: { title: 'Provisioning Status', permission: 'gaming.provisioning.view' }
-            }
           ]
         }
 
         const layoutComponent = () => import('@/layout/Layout.vue')
+        const permissions = useUserStoreWithOut().permissions
+        const canView = (permission: string) => hasPermissionValue(permissions, [permission])
+        const authorizedGamingRoutes = canView('gaming.view')
+          ? {
+              ...gamingRoutes,
+              children: gamingRoutes.children?.filter((route) =>
+                canView(String(route.meta?.permission || ''))
+              )
+            }
+          : null
 
         const processedRoutes: AppRouteRecordRaw[] = [
           {
@@ -175,7 +180,7 @@ export const usePermissionStore = defineStore('permission', {
               title: 'Admin',
               hidden: true
             },
-            children: adminRoutes.concat([paymentRoutes, gamingRoutes]) as any
+            children: adminRoutes.concat([paymentRoutes, ...(authorizedGamingRoutes ? [authorizedGamingRoutes] : [])]) as any
           }
         ]
 
