@@ -4,6 +4,7 @@ import {
   componentAllowlist,
   convertNavigationToRoutes
 } from '@/store/modules/permission'
+import { findRouteByPath, resolveMenuPath } from '@/layout/components/Menu/src/menuRoute'
 import type { NavigationItem } from '@/api/admin/types'
 
 const fullTree: NavigationItem[] = [
@@ -377,5 +378,27 @@ describe('Tenant admin navigation rendering', () => {
       'gaming.rewards',
       'gaming.timeline'
     ])
+  })
+
+  it('composes logical child paths exactly once', () => {
+    expect(resolveMenuPath('/admin', '/gaming')).toBe('/admin/gaming')
+    expect(resolveMenuPath('/admin/gaming', '/overview')).toBe('/admin/gaming/overview')
+    expect(resolveMenuPath('/admin/gaming', '/admin/gaming/overview')).toBe(
+      '/admin/gaming/overview'
+    )
+    expect(resolveMenuPath('/admin/payments', '/admin/payments/deposits')).toBe(
+      '/admin/payments/deposits'
+    )
+  })
+
+  it('resolves canonical nested routes and never duplicates the namespace', () => {
+    const routes = convertNavigationToRoutes(fullTree, '/admin')
+    const result = findRouteByPath(routes, '/admin/gaming/overview')
+
+    expect(result?.fullPath).toBe('/admin/gaming/overview')
+    expect(result?.fullPath).not.toContain('/admin/gaming/admin/gaming')
+    expect(findRouteByPath(routes, '/admin/payments/deposits')?.fullPath).toBe(
+      '/admin/payments/deposits'
+    )
   })
 })

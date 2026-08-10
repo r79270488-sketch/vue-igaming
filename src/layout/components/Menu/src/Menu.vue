@@ -11,12 +11,12 @@ import { useDesign } from '@/hooks/web/useDesign'
 import { createRouteLocation, resolveDynamicPath } from '@/utils/routeParams'
 import { isHeaderNavLayout, isHorizontalMenuLayout, isTwoColumnLayout } from '@/utils/layout'
 import { cloneDeep } from 'lodash-es'
-import { pathResolve } from '@/utils/routerHelper'
 import {
   findRouteByPath,
   getRootMenuActivePath,
   getRootMenuRoute,
-  normalizeMenuTargetPath
+  normalizeMenuTargetPath,
+  resolveMenuPath
 } from './menuRoute'
 
 const { getPrefixCls } = useDesign()
@@ -144,7 +144,7 @@ export default defineComponent({
       if (!firstChild) {
         return undefined
       }
-      const childPath = pathResolve(parentPath, firstChild.path)
+      const childPath = resolveMenuPath(parentPath, firstChild.path)
       if (firstChild.redirect) {
         return firstChild.redirect as string
       }
@@ -177,7 +177,7 @@ export default defineComponent({
         if (route.meta?.hidden) {
           continue
         }
-        const fullPath = isUrl(route.path) ? route.path : pathResolve(parentPath, route.path)
+        const fullPath = isUrl(route.path) ? route.path : resolveMenuPath(parentPath, route.path)
         const resolvedFullPath = isUrl(fullPath)
           ? fullPath
           : resolveDynamicPath(fullPath, route.meta?.params as Record<string, any>)
@@ -228,7 +228,7 @@ export default defineComponent({
       const rootRoute = rootInfo?.route
       const children = rootRoute?.children?.length
         ? cloneDeep(rootRoute.children).map((child) => {
-            child.path = pathResolve(rootPath, child.path)
+            child.path = resolveMenuPath(rootPath, child.path)
             return child
           })
         : []
@@ -455,7 +455,7 @@ export default defineComponent({
     }
 
     const getOverflowMenuIndex = (route: AppRouteRecordRaw): string => {
-      const fullPath = isUrl(route.path) ? route.path : pathResolve('/', route.path)
+      const fullPath = isUrl(route.path) ? route.path : resolveMenuPath('/', route.path)
       return isUrl(fullPath)
         ? fullPath
         : resolveDynamicPath(fullPath, route.meta?.params as Record<string, any>)

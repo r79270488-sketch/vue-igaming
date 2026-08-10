@@ -7,7 +7,23 @@ export const normalizeMenuTargetPath = (targetPath: string): string => {
   if (!targetPath || isUrl(targetPath)) {
     return targetPath
   }
-  return targetPath.startsWith('/') ? targetPath : pathResolve('/', targetPath)
+  return resolveMenuPath('/', targetPath)
+}
+
+export const resolveMenuPath = (parentPath: string, targetPath: string): string => {
+  if (!targetPath || isUrl(targetPath)) {
+    return targetPath
+  }
+
+  const normalizedParent = parentPath.replace(/\/$/, '') || '/'
+  const normalizedTarget = targetPath.replace(/\/+/g, '/')
+  const isCanonicalChild =
+    normalizedTarget.startsWith('/') &&
+    (normalizedParent === '/' ||
+      normalizedTarget === normalizedParent ||
+      normalizedTarget.startsWith(`${normalizedParent}/`))
+
+  return isCanonicalChild ? normalizedTarget : pathResolve(parentPath, normalizedTarget)
 }
 
 export const findRouteByPath = (
@@ -17,7 +33,7 @@ export const findRouteByPath = (
   preferChild = true
 ): { fullPath: string; route: AppRouteRecordRaw } | undefined => {
   for (const route of routes) {
-    const fullPath = isUrl(route.path) ? route.path : pathResolve(parentPath, route.path)
+    const fullPath = isUrl(route.path) ? route.path : resolveMenuPath(parentPath, route.path)
     const resolvedFullPath = resolveDynamicPath(fullPath, route.meta?.params as Record<string, any>)
     if (fullPath === targetPath || resolvedFullPath === targetPath) {
       const child = preferChild
@@ -46,7 +62,7 @@ export const getRootMenuRoute = (
     if (route.meta?.hidden) {
       continue
     }
-    const fullPath = isUrl(route.path) ? route.path : pathResolve('/', route.path)
+    const fullPath = isUrl(route.path) ? route.path : resolveMenuPath('/', route.path)
     const resolvedFullPath = resolveDynamicPath(fullPath, route.meta?.params as Record<string, any>)
     if (
       resolvedFullPath === normalizedPath ||
