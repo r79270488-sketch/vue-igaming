@@ -17,7 +17,18 @@ export interface GamingRow {
   provider?: string
   game?: string
   type?: string
-  created_at: string
+  created_at?: string
+  payment_amount?: string
+  payment_currency?: string
+  coin_amount?: string
+  coin_currency?: string
+  coin_multiplier?: string
+  payment_state?: string
+  delivery_state?: string
+  external_reference?: string | null
+  paid_at?: string | null
+  credited_at?: string | null
+  payment_order?: { id: string; status: string } | null
 }
 
 export interface GamingProvider {
@@ -37,7 +48,12 @@ export interface GamingTimelineItem {
   balance_after: string | null
   status: string
   timestamp: string
-  ledger: { id: number; external_reference: string; balance_before: string; balance_after: string } | null
+  ledger: {
+    id: number
+    external_reference: string
+    balance_before: string
+    balance_after: string
+  } | null
 }
 
 interface DataResponse<T> {
@@ -57,4 +73,7 @@ export const getGamingRewards = () =>
 export const getGamingProviders = () =>
   request.get<DataResponse<GamingProvider[]>>({ url: '/admin/gaming/providers' })
 export const getGamingTimeline = (memberId: number) =>
-  request.get<DataResponse<GamingTimelineItem[]>>({ url: '/admin/gaming/timeline', params: { member_id: memberId } })
+  request.get<DataResponse<GamingTimelineItem[]>>({
+    url: '/admin/gaming/timeline',
+    params: { member_id: memberId }
+  })
