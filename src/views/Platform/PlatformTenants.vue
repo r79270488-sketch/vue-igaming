@@ -3,33 +3,94 @@
     <header class="platform-tenants__header">
       <div>
         <p class="platform-tenants__eyebrow">Platform Admin</p>
-        <h1>Tenants</h1>
-        <p class="platform-tenants__copy">Manage the tenants registered with this SaaS runtime.</p>
+        <h1>Tenant Management</h1>
+        <p class="platform-tenants__copy"
+          >Operate tenant lifecycle and integration readiness from one console.</p
+        >
       </div>
-      <el-button plain @click="logout">Sign out</el-button>
+      <div class="platform-tenants__actions">
+        <el-button type="primary" @click="createVisible = true">Create Tenant</el-button>
+        <el-button plain @click="logout">Sign out</el-button>
+      </div>
     </header>
 
-    <el-card v-loading="loading">
-      <el-alert v-if="errorMessage" :title="errorMessage" type="error" show-icon :closable="false" />
+    <el-card v-loading="loading" class="platform-tenants__card">
+      <el-alert
+        v-if="errorMessage"
+        :title="errorMessage"
+        type="error"
+        show-icon
+        :closable="false"
+      />
       <el-empty v-else-if="!tenants.length && !loading" description="No tenants found" />
       <el-table v-else :data="tenants" row-key="id" stripe>
-        <el-table-column prop="name" label="Name" min-width="220" />
-        <el-table-column prop="slug" label="Slug" min-width="180" />
-        <el-table-column prop="status" label="Status" width="140" />
-        <el-table-column label="Primary domain" min-width="240">
-          <template #default="{ row }">
-            {{ row.domains?.find((domain) => domain.is_primary)?.domain || 'Not assigned' }}
-          </template>
+        <el-table-column prop="name" label="Tenant" min-width="210" />
+        <el-table-column prop="slug" label="Slug" min-width="170" />
+        <el-table-column label="Primary domain" min-width="220">
+          <template #default="{ row }">{{ row.primary_domain || 'Not assigned' }}</template>
+        </el-table-column>
+        <el-table-column label="Status" width="130">
+          <template #default="{ row }"
+            ><el-tag :type="statusType(row.status)">{{ row.status }}</el-tag></template
+          >
+        </el-table-column>
+        <el-table-column label="Payment" width="150">
+          <template #default="{ row }"
+            ><el-tag :type="readinessType(row.payment_status)">{{
+              labelize(row.payment_status)
+            }}</el-tag></template
+          >
+        </el-table-column>
+        <el-table-column label="Gaming" width="150">
+          <template #default="{ row }"
+            ><el-tag :type="readinessType(row.gaming_status)">{{
+              labelize(row.gaming_status)
+            }}</el-tag></template
+          >
+        </el-table-column>
+        <el-table-column label="Catalog" width="130">
+          <template #default="{ row }"
+            >{{ row.catalog?.providers || 0 }} / {{ row.catalog?.games || 0 }}</template
+          >
+        </el-table-column>
+        <el-table-column label="Action" width="120" fixed="right">
+          <template #default="{ row }"
+            ><el-button link type="primary" @click="manage(row.id)">Manage</el-button></template
+          >
         </el-table-column>
       </el-table>
     </el-card>
+
+    <el-dialog v-model="createVisible" title="Create Tenant" width="520px">
+      <el-form :model="createForm" label-position="top">
+        <el-form-item label="Name"><el-input v-model="createForm.name" /></el-form-item>
+        <el-form-item label="Slug"><el-input v-model="createForm.slug" /></el-form-item>
+        <el-form-item label="Primary domain"
+          ><el-input v-model="createForm.primary_domain"
+        /></el-form-item>
+        <el-form-item label="Currency"
+          ><el-input v-model="createForm.default_currency" maxlength="3"
+        /></el-form-item>
+        <el-form-item label="Locale"
+          ><el-input v-model="createForm.default_locale" maxlength="2"
+        /></el-form-item>
+        <el-form-item label="Timezone"><el-input v-model="createForm.timezone" /></el-form-item>
+      </el-form>
+      <template #footer
+        ><el-button @click="createVisible = false">Cancel</el-button
+        ><el-button type="primary" :loading="creating" @click="createTenant"
+          >Create</el-button
+        ></template
+      >
+    </el-dialog>
   </main>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getPlatformTenants } from '@/api/platform/tenants'
+import { ElMessage } from 'element-plus'
+import { createPlatformTenant, getPlatformTenants } from '@/api/platform/tenants'
 import { usePlatformStore } from '@/store/modules/platform'
 import type { PlatformTenant } from '@/api/platform/types'
 
@@ -37,7 +98,29 @@ const router = useRouter()
 const platformStore = usePlatformStore()
 const tenants = ref<PlatformTenant[]>([])
 const loading = ref(false)
+const creating = ref(false)
+const createVisible = ref(false)
 const errorMessage = ref('')
+const createForm = reactive({
+  name: '',
+  slug: '',
+  primary_domain: '',
+  default_currency: 'IDR',
+  default_locale: 'en',
+  timezone: 'UTC'
+})
+
+const labelize = (value?: string | null) => (value || 'not configured').replaceAll('_', ' ')
+const statusType = (value?: string) =>
+  value === 'active' ? 'success' : value === 'suspended' ? 'warning' : 'info'
+const readinessType = (value?: string) =>
+  value === 'ready'
+    ? 'success'
+    : value === 'error'
+      ? 'danger'
+      : value === 'pending'
+        ? 'warning'
+        : 'info'
 
 const loadTenants = async (): Promise<void> => {
   loading.value = true
@@ -49,6 +132,22 @@ const loadTenants = async (): Promise<void> => {
     errorMessage.value = 'Unable to load tenants.'
   } finally {
     loading.value = false
+  }
+}
+
+const manage = (id: number) => router.push(`/platform/tenants/${id}`)
+
+const createTenant = async (): Promise<void> => {
+  creating.value = true
+  try {
+    const response = await createPlatformTenant(createForm)
+    createVisible.value = false
+    ElMessage.success('Tenant created')
+    await loadTenants()
+    const id = response.data?.id
+    if (id) await manage(id)
+  } finally {
+    creating.value = false
   }
 }
 
@@ -66,21 +165,22 @@ onMounted(loadTenants)
   padding: 32px;
   background: #f4f7fb;
 }
-
+.platform-tenants__header,
+.platform-tenants__card {
+  max-width: 1400px;
+  margin: 0 auto;
+}
 .platform-tenants__header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 20px;
-  max-width: 1200px;
-  margin: 0 auto 24px;
+  margin-bottom: 24px;
 }
-
-.platform-tenants > .el-card {
-  max-width: 1200px;
-  margin: 0 auto;
+.platform-tenants__actions {
+  display: flex;
+  gap: 10px;
 }
-
 .platform-tenants__eyebrow {
   margin: 0 0 6px;
   color: var(--el-color-primary);
@@ -89,25 +189,20 @@ onMounted(loadTenants)
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
-
 h1 {
   margin: 0;
   color: #172033;
   font-size: 32px;
 }
-
 .platform-tenants__copy {
   margin: 8px 0 0;
   color: #667085;
 }
-
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .platform-tenants {
     padding: 20px 14px;
   }
-
   .platform-tenants__header {
-    align-items: stretch;
     flex-direction: column;
   }
 }

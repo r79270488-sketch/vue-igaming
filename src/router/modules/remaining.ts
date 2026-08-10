@@ -62,6 +62,12 @@ const remainingRouter: AppRouteRecordRaw[] = [
     meta: { hidden: true, title: 'Platform Tenants' }
   },
   {
+    path: '/platform/tenants/:id',
+    component: () => import('@/views/Platform/PlatformTenantDetail.vue'),
+    name: 'PlatformTenantDetail',
+    meta: { hidden: true, title: 'Tenant Management' }
+  },
+  {
     path: '/403',
     component: () => import('@/views/Error/403.vue'),
     name: 'NoAccess',

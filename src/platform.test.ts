@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import remainingRouter from '@/router/modules/remaining'
 import { login } from '@/api/platform/auth'
-import { getPlatformTenants } from '@/api/platform/tenants'
+import {
+  configurePlatformPayment,
+  getPlatformTenantManagement,
+  getPlatformTenants,
+  recoverPlatformGamingProvisioning,
+  syncPlatformGamingCatalog
+} from '@/api/platform/tenants'
 import {
   getPlatformAccessToken,
   normalizePlatformLoginResponse,
@@ -13,10 +19,11 @@ import { platformGuardRedirect, tenantGuardRedirect } from '@/router/guards'
 
 const mocks = vi.hoisted(() => ({
   post: vi.fn(),
-  get: vi.fn()
+  get: vi.fn(),
+  put: vi.fn()
 }))
 
-vi.mock('@/config/axios', () => ({ default: { post: mocks.post, get: mocks.get } }))
+vi.mock('@/config/axios', () => ({ default: { post: mocks.post, get: mocks.get, put: mocks.put } }))
 
 const admin = {
   id: 1,
@@ -37,6 +44,7 @@ describe('Platform Admin frontend contracts', () => {
   it('registers the Platform login and tenant routes', () => {
     expect(remainingRouter.some((route) => route.path === '/platform/login')).toBe(true)
     expect(remainingRouter.some((route) => route.path === '/platform/tenants')).toBe(true)
+    expect(remainingRouter.some((route) => route.path === '/platform/tenants/:id')).toBe(true)
   })
 
   it('redirects unauthenticated Platform routes to the Platform login', () => {
@@ -81,11 +89,59 @@ describe('Platform Admin frontend contracts', () => {
   })
 
   it('requests the existing Platform tenant list without a mock fallback', async () => {
-    const response = { data: [], links: {}, meta: { current_page: 1, last_page: 1, per_page: 100, total: 0 } }
+    const response = {
+      data: [],
+      links: {},
+      meta: { current_page: 1, last_page: 1, per_page: 100, total: 0 }
+    }
     mocks.get.mockResolvedValue(response)
 
     await expect(getPlatformTenants({ per_page: 100 })).resolves.toBe(response)
     expect(mocks.get).toHaveBeenCalledWith({ url: '/platform/tenants', params: { per_page: 100 } })
+  })
+
+  it('requests authoritative tenant management data', async () => {
+    const response = {
+      data: { tenant: { id: 1 }, payment: {}, gaming: {}, admins: [], health: {}, audit: [] }
+    }
+    mocks.get.mockResolvedValue(response)
+
+    await expect(getPlatformTenantManagement(1)).resolves.toBe(response)
+    expect(mocks.get).toHaveBeenCalledWith({ url: '/platform/tenants/1/management' })
+  })
+
+  it('uses existing Platform action endpoints and does not invent client-side state', async () => {
+    mocks.post.mockResolvedValue({ data: {} })
+
+    await recoverPlatformGamingProvisioning(1)
+    await syncPlatformGamingCatalog(1)
+
+    expect(mocks.post).toHaveBeenNthCalledWith(1, {
+      url: '/platform/tenants/1/gaming/provisioning/recover'
+    })
+    expect(mocks.post).toHaveBeenNthCalledWith(2, {
+      url: '/platform/tenants/1/gaming/catalog/sync'
+    })
+  })
+
+  it('submits write-only payment credentials only to the existing backend path', async () => {
+    mocks.put.mockResolvedValue({ data: {} })
+
+    await configurePlatformPayment(1, {
+      channel_id: 'channel-id',
+      provider_code: 'ownpay',
+      callback_alias: 'tenant-ownpay',
+      credentials: {
+        api_key: 'write-only-api-key',
+        gateway: 'gspay',
+        webhook_secret: 'write-only-secret'
+      }
+    })
+
+    expect(mocks.put).toHaveBeenCalledWith({
+      url: '/platform/tenants/1/payment/configuration',
+      data: expect.objectContaining({ provider_code: 'ownpay' })
+    })
   })
 
   it('does not treat an unsafe redirect as a Platform landing route', () => {
