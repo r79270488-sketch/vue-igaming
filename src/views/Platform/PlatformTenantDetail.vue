@@ -232,9 +232,8 @@
           :closable="false"
           class="section-alert"
         />
-        <el-form
-          v-if="management.payment.channels.length"
-          :model="paymentForm"
+         <el-form
+           :model="paymentForm"
           label-position="top"
           class="form-grid"
           ><el-form-item label="Channel"
@@ -256,9 +255,8 @@
           ><el-form-item label="Gateway"
             ><el-input v-model="paymentForm.gateway" disabled /></el-form-item
         ></el-form>
-        <el-button
-          v-if="management.payment.channels.length"
-          type="primary"
+         <el-button
+           type="primary"
           :loading="savingPayment"
           @click="savePayment"
           >Simpan kredensial provider</el-button
@@ -540,7 +538,7 @@ const load = async () => {
   try {
     management.value = (await getPlatformTenantManagement(tenantId)).data
     Object.assign(generalForm, management.value.tenant)
-    paymentForm.channel_id = management.value.payment.channels[0]?.id || ''
+     paymentForm.channel_id = management.value.payment.channels[0]?.id || crypto.randomUUID()
     paymentForm.callback_alias = management.value.payment.callback_alias || ''
   } catch {
     errorMessage.value = 'Unable to load tenant management data.'

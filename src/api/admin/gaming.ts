@@ -38,6 +38,22 @@ export interface GamingProvider {
   status: string
 }
 
+export interface GamingGame {
+  id: string
+  provider: string | null
+  code: string
+  title: string
+  status: string
+  tenant_enabled: boolean | null
+  tenant_status: string | null
+  tenant_game_id: string | null
+}
+
+export interface GamingPageResponse<T> {
+  data: T[]
+  meta?: { current_page: number; last_page: number; per_page: number; total: number }
+}
+
 export interface GamingTimelineItem {
   source_type: string | null
   source_public_id: string | null
@@ -72,6 +88,12 @@ export const getGamingRewards = () =>
   request.get<DataResponse<GamingRow[]>>({ url: '/admin/gaming/rewards' })
 export const getGamingProviders = () =>
   request.get<DataResponse<GamingProvider[]>>({ url: '/admin/gaming/providers' })
+export const getGamingGames = (params: { provider_id?: string; search?: string; per_page?: number; page?: number }) =>
+  request.get<GamingPageResponse<GamingGame>>({ url: '/admin/gaming/games', params })
+export const enableGamingGame = (id: string) => request.post({ url: `/admin/gaming/games/${id}/enable`, data: {} })
+export const disableGamingGame = (id: string) => request.post({ url: `/admin/gaming/games/${id}/disable`, data: {} })
+export const createGamingTopup = (channelId: string, amount: string, idempotencyKey: string) =>
+  request.post<DataResponse<GamingRow>>({ url: '/admin/gaming/credit/topups', data: { channel_id: channelId, amount }, headers: { 'Idempotency-Key': idempotencyKey } })
 export const getGamingTimeline = (memberId: number) =>
   request.get<DataResponse<GamingTimelineItem[]>>({
     url: '/admin/gaming/timeline',

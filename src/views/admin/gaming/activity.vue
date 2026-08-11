@@ -4,7 +4,7 @@
       <template #header>
         <div class="page-header">
           <span>{{ title }}</span>
-          <el-button @click="load">Refresh</el-button>
+          <el-button v-if="isTopups" type="primary" @click="topupVisible = true">Topup Gaming Coin</el-button><el-button @click="load">Refresh</el-button>
         </div>
       </template>
 
@@ -55,6 +55,7 @@
           >Gaming data is unavailable. Please refresh or try again later.</span
         >
       </template>
+      <el-dialog v-model="topupVisible" title="Topup Gaming Coin" width="520px"><el-form label-position="top"><el-form-item label="Payment Amount"><el-input v-model="topupAmount" placeholder="200000.00" /></el-form-item><el-alert title="Minimum Rp200.000 menghasilkan 1.000.000 Gaming Coin. Rate 1 : 5." type="info" :closable="false" /><p v-if="quote" class="quote">Payment: {{ quote.payment }} · Gaming Coin: {{ quote.coins }}</p></el-form><template #footer><el-button @click="topupVisible = false">Cancel</el-button><el-button type="primary" :loading="topupLoading" @click="createTopup">Create payment</el-button></template></el-dialog>
     </el-card>
   </div>
 </template>
@@ -62,7 +63,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import {
+  createGamingTopup,
   getGamingRewards,
   getGamingTopups,
   getGamingTransactions,
@@ -74,6 +77,10 @@ const route = useRoute()
 const loading = ref(false)
 const error = ref(false)
 const rows = ref<GamingRow[]>([])
+const topupVisible = ref(false)
+const topupLoading = ref(false)
+const topupAmount = ref('200000.00')
+const quote = computed(() => { const value = Number(topupAmount.value); return Number.isFinite(value) && value >= 200000 ? { payment: new Intl.NumberFormat('id-ID').format(value), coins: new Intl.NumberFormat('id-ID').format(value * 5) } : null })
 const isTopups = computed(() => String(route.name).endsWith('topups'))
 
 const config: Record<string, { title: string; loader: () => Promise<{ data: GamingRow[] }> }> = {
@@ -92,6 +99,20 @@ const statusType = (status?: string) =>
     : ['Review', 'review', 'retry_pending', 'recovery_required'].includes(status || '')
       ? 'warning'
       : 'info'
+
+const createTopup = async () => {
+  if (!quote.value) return
+  topupLoading.value = true
+  try {
+    const channels = await (await import('@/api/admin/payments')).getPaymentChannels({ page: 1, per_page: 100 })
+    const channel = channels.data.find((item) => item.deposit_enabled && item.status === 'active')
+    if (!channel) throw new Error('No active payment channel configured.')
+    await createGamingTopup(channel.id, `${Number(topupAmount.value).toFixed(2)}`, crypto.randomUUID())
+    topupVisible.value = false
+    await load()
+    ElMessage.success('Payment created. Complete it through the provider instructions.')
+  } finally { topupLoading.value = false }
+}
 
 const load = async () => {
   loading.value = true
