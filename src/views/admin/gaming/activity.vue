@@ -21,8 +21,13 @@
           </el-table-column>
           <el-table-column prop="coin_multiplier" label="Rate" width="100" />
           <el-table-column prop="payment_state" label="Payment Status" width="150" />
-          <el-table-column prop="delivery_state" label="Delivery Status" width="150" />
-          <el-table-column prop="paid_at" label="Paid At" min-width="180" />
+           <el-table-column prop="delivery_state" label="Delivery Status" width="150" />
+           <el-table-column label="Action" width="150">
+             <template #default="{ row }">
+               <el-button v-if="row.payment_state === 'awaiting_payment' && row.payment_order?.payment_instruction?.checkout_url" type="primary" link @click="openPayment(row)">Bayar Sekarang</el-button>
+             </template>
+           </el-table-column>
+           <el-table-column prop="paid_at" label="Paid At" min-width="180" />
           <el-table-column prop="credited_at" label="Credited At" min-width="180" />
         </template>
 
@@ -55,7 +60,15 @@
           >Gaming data is unavailable. Please refresh or try again later.</span
         >
       </template>
-      <el-dialog v-model="topupVisible" title="Topup Gaming Coin" width="520px"><el-form label-position="top"><el-form-item label="Payment Amount"><el-input v-model="topupAmount" placeholder="200000.00" /></el-form-item><el-alert title="Minimum Rp200.000 menghasilkan 1.000.000 Gaming Coin. Rate 1 : 5." type="info" :closable="false" /><p v-if="quote" class="quote">Payment: {{ quote.payment }} · Gaming Coin: {{ quote.coins }}</p></el-form><template #footer><el-button @click="topupVisible = false">Cancel</el-button><el-button type="primary" :loading="topupLoading" @click="createTopup">Create payment</el-button></template></el-dialog>
+             <el-dialog v-model="paymentVisible" title="Payment Instruction" width="520px">
+         <el-descriptions v-if="selectedPayment" :column="1" border>
+           <el-descriptions-item label="Payment Amount">{{ selectedPayment.payment_amount }} {{ selectedPayment.payment_currency }}</el-descriptions-item>
+           <el-descriptions-item label="Coin Amount">{{ selectedPayment.coin_amount }} {{ selectedPayment.coin_currency }}</el-descriptions-item>
+           <el-descriptions-item label="Payment Reference">{{ selectedPayment.payment_order?.provider_payment_reference || selectedPayment.payment_order?.id }}</el-descriptions-item>
+         </el-descriptions>
+         <el-button v-if="selectedPayment?.payment_order?.payment_instruction?.checkout_url" type="primary" @click="openCheckout(selectedPayment.payment_order.payment_instruction.checkout_url)">Buka Halaman Pembayaran</el-button>
+       </el-dialog>
+       <el-dialog v-model="topupVisible" title="Topup Gaming Coin" width="520px"><el-form label-position="top"><el-form-item label="Payment Amount"><el-input v-model="topupAmount" placeholder="200000.00" /></el-form-item><el-alert title="Minimum Rp200.000 menghasilkan 1.000.000 Gaming Coin. Rate 1 : 5." type="info" :closable="false" /><p v-if="quote" class="quote">Payment: {{ quote.payment }} · Gaming Coin: {{ quote.coins }}</p></el-form><template #footer><el-button @click="topupVisible = false">Cancel</el-button><el-button type="primary" :loading="topupLoading" @click="createTopup">Create payment</el-button></template></el-dialog>
     </el-card>
   </div>
 </template>
@@ -66,6 +79,7 @@ import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   createGamingTopup,
+  getGamingTopup,
   getGamingRewards,
   getGamingTopups,
   getGamingTransactions,
@@ -78,6 +92,8 @@ const loading = ref(false)
 const error = ref(false)
 const rows = ref<GamingRow[]>([])
 const topupVisible = ref(false)
+const paymentVisible = ref(false)
+const selectedPayment = ref<GamingRow | null>(null)
 const topupLoading = ref(false)
 const topupAmount = ref('200000.00')
 const quote = computed(() => { const value = Number(topupAmount.value); return Number.isFinite(value) && value >= 200000 ? { payment: new Intl.NumberFormat('id-ID').format(value), coins: new Intl.NumberFormat('id-ID').format(value * 5) } : null })
@@ -100,6 +116,15 @@ const statusType = (status?: string) =>
       ? 'warning'
       : 'info'
 
+const openPayment = (row: GamingRow) => {
+  selectedPayment.value = row
+  paymentVisible.value = true
+}
+
+const openCheckout = (url?: string) => {
+  if (url) window.open(url, '_blank', 'noopener,noreferrer')
+}
+
 const createTopup = async () => {
   if (!quote.value) return
   topupLoading.value = true
@@ -107,10 +132,21 @@ const createTopup = async () => {
     const channels = await (await import('@/api/admin/payments')).getPaymentChannels({ page: 1, per_page: 100 })
     const channel = channels.data.find((item) => item.deposit_enabled && item.status === 'active')
     if (!channel) throw new Error('No active payment channel configured.')
-    await createGamingTopup(channel.id, `${Number(topupAmount.value).toFixed(2)}`, crypto.randomUUID())
-    topupVisible.value = false
-    await load()
-    ElMessage.success('Payment created. Complete it through the provider instructions.')
+     const created = await createGamingTopup(channel.id, `${Number(topupAmount.value).toFixed(2)}`, crypto.randomUUID())
+     topupVisible.value = false
+     ElMessage.info('Memproses pembayaran...')
+     const funding = created.data
+     for (let attempt = 0; attempt < 30; attempt += 1) {
+       const currentFunding = (await getGamingTopup(funding.id)).data
+       const url = currentFunding.payment_order?.payment_instruction?.checkout_url
+       if (url) {
+         window.location.assign(url)
+         return
+       }
+       await new Promise((resolve) => window.setTimeout(resolve, 1000))
+     }
+     await load()
+     ElMessage.warning('Pembayaran sedang diproses.')
   } finally { topupLoading.value = false }
 }
 

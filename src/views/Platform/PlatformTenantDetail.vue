@@ -505,7 +505,7 @@ const paymentForm = reactive({
   callback_alias: '',
   api_key: '',
   webhook_secret: '',
-  gateway: 'gspay'
+  gateway: 'gspay' as const
 })
 
 const primaryDomain = computed(

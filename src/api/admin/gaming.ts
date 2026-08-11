@@ -28,7 +28,14 @@ export interface GamingRow {
   external_reference?: string | null
   paid_at?: string | null
   credited_at?: string | null
-  payment_order?: { id: string; status: string } | null
+  payment_order?: {
+    id: string
+    status: string
+    provider_order_reference?: string | null
+    provider_payment_reference?: string | null
+    provider_status?: string | null
+    payment_instruction?: { type: string; qr_string?: string; checkout_url?: string; expires_at?: string } | null
+  } | null
 }
 
 export interface GamingProvider {
@@ -80,6 +87,8 @@ export const getGamingOverview = () =>
   request.get<DataResponse<GamingSummary>>({ url: '/admin/gaming/overview' })
 export const getGamingTopups = () =>
   request.get<DataResponse<GamingRow[]>>({ url: '/admin/gaming/credit/topups' })
+export const getGamingTopup = (id: string) =>
+  request.get<DataResponse<GamingRow>>({ url: `/admin/gaming/credit/topups/${id}` })
 export const getGamingTransfers = () =>
   request.get<DataResponse<GamingRow[]>>({ url: '/admin/gaming/transfers' })
 export const getGamingTransactions = () =>
