@@ -1,5 +1,6 @@
 <template>
-  <main class="platform-tenants">
+  <PlatformShell>
+    <main class="platform-tenants">
     <header class="platform-tenants__header">
       <div>
         <p class="platform-tenants__eyebrow">Platform Admin</p>
@@ -83,7 +84,8 @@
         ></template
       >
     </el-dialog>
-  </main>
+    </main>
+  </PlatformShell>
 </template>
 
 <script setup lang="ts">
@@ -94,6 +96,7 @@ import { createPlatformTenant, getPlatformTenants } from '@/api/platform/tenants
 import { usePlatformStore } from '@/store/modules/platform'
 import type { PlatformTenant } from '@/api/platform/types'
 import { platformReadinessLabel, platformStatusLabel } from './platformTenantLabels'
+import PlatformShell from './PlatformShell.vue'
 
 const router = useRouter()
 const platformStore = usePlatformStore()

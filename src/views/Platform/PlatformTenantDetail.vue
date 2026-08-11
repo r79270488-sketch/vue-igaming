@@ -1,4 +1,5 @@
 <template>
+  <PlatformShell>
   <main class="tenant-detail" v-loading="loading">
     <header class="tenant-detail__header">
       <div>
@@ -444,6 +445,7 @@
       ></el-dialog
     >
   </main>
+  </PlatformShell>
 </template>
 
 <script setup lang="ts">
@@ -472,6 +474,7 @@ import {
   platformReadinessLabel,
   platformStatusLabel
 } from './platformTenantLabels'
+import PlatformShell from './PlatformShell.vue'
 
 const route = useRoute()
 const router = useRouter()
