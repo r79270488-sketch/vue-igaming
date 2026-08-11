@@ -12,7 +12,6 @@ import { createRouteLocation, resolveDynamicPath } from '@/utils/routeParams'
 import { isHeaderNavLayout, isHorizontalMenuLayout, isTwoColumnLayout } from '@/utils/layout'
 import { cloneDeep } from 'lodash-es'
 import {
-  canonicalMenuTargetPath,
   findRouteByPath,
   getRootMenuActivePath,
   getRootMenuRoute,
@@ -398,16 +397,9 @@ export default defineComponent({
             : index
 
         if (targetPath) {
-          const canonicalTargetPath = canonicalMenuTargetPath(
-            permissionStore.getRouters,
-            targetPath
-          )
-          const targetRouteInfo = findRouteByPath(
-            permissionStore.getRouters,
-            canonicalTargetPath
-          )
+          const targetRouteInfo = findRouteByPath(permissionStore.getRouters, targetPath)
           const targetLocation = createRouteLocation(
-            canonicalTargetPath,
+            targetPath,
             targetRouteInfo?.route.meta,
             targetRouteInfo?.route.name
           )

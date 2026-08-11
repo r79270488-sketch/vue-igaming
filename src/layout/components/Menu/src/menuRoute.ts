@@ -11,7 +11,10 @@ export const normalizeMenuTargetPath = (targetPath: string): string => {
 }
 
 export const resolveMenuPath = (parentPath: string, targetPath: string): string => {
-  if (!targetPath || isUrl(targetPath)) {
+  if (!targetPath) {
+    return parentPath
+  }
+  if (isUrl(targetPath)) {
     return targetPath
   }
 
@@ -52,9 +55,6 @@ export const findRouteByPath = (
     }
   }
 }
-
-export const canonicalMenuTargetPath = (routes: AppRouteRecordRaw[], targetPath: string): string =>
-  findRouteByPath(routes, targetPath)?.fullPath || normalizeMenuTargetPath(targetPath)
 
 export const getRootMenuRoute = (
   routes: AppRouteRecordRaw[],

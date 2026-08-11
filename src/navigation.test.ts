@@ -5,7 +5,6 @@ import {
   convertNavigationToRoutes
 } from '@/store/modules/permission'
 import {
-  canonicalMenuTargetPath,
   findRouteByPath,
   getRootMenuActivePath,
   resolveMenuPath
@@ -407,16 +406,10 @@ describe('Tenant admin navigation rendering', () => {
     )
   })
 
-  it('uses the canonical route exactly once for menu clicks', () => {
-    const routes = convertNavigationToRoutes(fullTree, '/admin')
-
-    expect(canonicalMenuTargetPath(routes, '/admin/gaming/overview')).toBe('/admin/gaming/overview')
-    expect(canonicalMenuTargetPath(routes, '/admin/payments/deposits')).toBe(
-      '/admin/payments/deposits'
-    )
-    expect(canonicalMenuTargetPath(routes, '/admin/gaming/overview')).not.toContain(
-      '/admin/gaming/admin/gaming'
-    )
+  it('preserves the parent path for leaf menu records without children', () => {
+    expect(resolveMenuPath('/admin/dashboard', '')).toBe('/admin/dashboard')
+    expect(resolveMenuPath('/admin/payments/overview', '')).toBe('/admin/payments/overview')
+    expect(resolveMenuPath('/admin/gaming/topups', '')).toBe('/admin/gaming/topups')
   })
 
   it.each([
@@ -437,8 +430,8 @@ describe('Tenant admin navigation rendering', () => {
     const route = findRouteByPath(routes, path)
 
     expect(route?.route.name).toBe(name)
-    expect(canonicalMenuTargetPath(routes, path)).toBe(path)
-    expect(canonicalMenuTargetPath(routes, path)).not.toContain(`${path}/admin`)
+    expect(route?.fullPath).toBe(path)
+    expect(route?.fullPath).not.toContain(`${path}/admin`)
   })
 
   it('keeps only the selected child active while its parent remains expanded', () => {
