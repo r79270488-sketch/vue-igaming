@@ -243,8 +243,8 @@
                 :key="channel.id"
                 :label="channel.display_name"
                  :value="channel.id" /><el-option v-if="!management.payment.channels.length" label="QRIS" value="QRIS" /><el-option v-if="!management.payment.channels.length" label="DANA" value="DANA" /></el-select></el-form-item
-          ><el-form-item label="Alias callback"
-            ><el-input v-model="paymentForm.callback_alias" /></el-form-item
+           ><el-form-item label="Callback Alias"
+             ><el-input v-model="paymentForm.callback_alias" /><small v-if="paymentForm.callback_alias" class="callback-url">https://demo.saktiplay.it.com/api/v1/payment-callbacks/{{ paymentForm.callback_alias }}</small></el-form-item
           ><el-form-item label="API key OwnPay"
             ><el-input v-model="paymentForm.api_key" type="password" show-password /></el-form-item
           ><el-form-item label="Secret webhook OwnPay"
@@ -540,7 +540,7 @@ const load = async () => {
     management.value = (await getPlatformTenantManagement(tenantId)).data
     Object.assign(generalForm, management.value.tenant)
      paymentForm.channel_id = management.value.payment.channels[0]?.id || 'QRIS'
-    paymentForm.callback_alias = management.value.payment.callback_alias || ''
+     paymentForm.callback_alias = management.value.payment.callback_alias || `tenant-${tenantId}-ownpay`
   } catch {
     errorMessage.value = 'Unable to load tenant management data.'
   } finally {

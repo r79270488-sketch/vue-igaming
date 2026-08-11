@@ -140,8 +140,17 @@ describe('Platform Admin frontend contracts', () => {
 
     expect(mocks.put).toHaveBeenCalledWith({
       url: '/platform/tenants/1/payment/configuration',
-      data: expect.objectContaining({ provider_code: 'ownpay' })
+      data: expect.objectContaining({
+        provider_code: 'ownpay',
+        callback_alias: expect.stringMatching(/^[A-Za-z0-9._:-]+$/),
+        credentials: {
+          api_key: 'write-only-api-key',
+          gateway: 'gspay',
+          webhook_secret: 'write-only-secret'
+        }
+      })
     })
+    expect(mocks.put.mock.calls[0][0].data.callback_alias).not.toContain('https://')
   })
 
   it('does not treat an unsafe redirect as a Platform landing route', () => {
