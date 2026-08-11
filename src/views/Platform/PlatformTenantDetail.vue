@@ -4,14 +4,28 @@
       <div>
         <el-button link @click="router.push('/platform/tenants')">Kembali ke tenant</el-button>
         <p class="tenant-detail__eyebrow">Platform Admin / Tenant</p>
-        <h1>{{ management?.tenant.name || 'Tenant' }}</h1>
-        <p class="tenant-detail__copy">{{ management?.tenant.slug || 'Memuat data tenant...' }}</p>
+        <div class="tenant-detail__title-row">
+          <div>
+            <h1>{{ management?.tenant.name || 'Tenant' }}</h1>
+            <p class="tenant-detail__copy">
+              {{ management?.tenant.slug || 'Memuat data tenant...' }}
+              <span v-if="management">· ID {{ management.tenant.id }}</span>
+            </p>
+          </div>
+          <el-tag
+            v-if="management"
+            :type="statusType(management.tenant.status)"
+            effect="dark"
+            >{{ platformStatusLabel(management.tenant.status) }}</el-tag
+          >
+        </div>
+        <div v-if="management" class="tenant-detail__meta">
+          <span>{{ primaryDomain || 'Domain belum ditetapkan' }}</span>
+          <span>{{ management.tenant.default_currency }}</span>
+          <span>{{ management.tenant.default_locale }}</span>
+          <span>{{ management.tenant.timezone }}</span>
+        </div>
       </div>
-      <el-tag
-        v-if="management"
-        :type="management.tenant.status === 'active' ? 'success' : 'warning'"
-        >{{ platformStatusLabel(management.tenant.status) }}</el-tag
-      >
     </header>
 
     <el-alert
@@ -26,20 +40,19 @@
     <el-tabs v-if="management" v-model="activeTab" type="border-card" class="tenant-detail__tabs">
       <el-tab-pane label="Ringkasan" name="overview">
         <div class="summary-grid">
-          <el-card
-            ><span class="label">Domain Utama</span
-            ><strong>{{ primaryDomain || 'Belum ditetapkan' }}</strong></el-card
-          >
-          <el-card
-            ><span class="label">Mata Uang / Locale</span
-            ><strong
-              >{{ management.tenant.default_currency }} /
-              {{ management.tenant.default_locale }}</strong
-            ></el-card
-          >
-          <el-card
-            ><span class="label">Payment</span
-            ><el-tag
+          <el-card class="metric-card">
+            <span class="label">Domain Utama</span>
+            <strong class="metric-value">{{ primaryDomain || 'Belum ditetapkan' }}</strong>
+          </el-card>
+          <el-card class="metric-card">
+            <span class="label">Mata Uang / Locale</span>
+            <strong class="metric-value">
+              {{ management.tenant.default_currency }} · {{ management.tenant.default_locale }}
+            </strong>
+          </el-card>
+          <el-card class="metric-card">
+            <span class="label">Payment</span>
+            <el-tag
               :type="
                 readinessType(
                   management.payment.enabled ? 'ready' : management.payment.configuration_state
@@ -50,14 +63,14 @@
                   management.payment.enabled ? 'ready' : management.payment.configuration_state
                 )
               }}</el-tag
-            ></el-card
-          >
-          <el-card
-            ><span class="label">Gaming</span
-            ><el-tag :type="readinessType(management.gaming.provisioning_status)">{{
-              platformReadinessLabel(management.gaming.provisioning_status)
-            }}</el-tag></el-card
-          >
+            >
+          </el-card>
+          <el-card class="metric-card">
+            <span class="label">Gaming</span>
+            <el-tag :type="readinessType(management.gaming.platform_connectivity)">
+              {{ platformReadinessLabel(management.gaming.platform_connectivity) }}
+            </el-tag>
+          </el-card>
         </div>
         <el-card class="section-card"
           ><template #header>Ringkasan Integrasi</template
@@ -66,13 +79,13 @@
               management.gaming.agent_code || 'Belum diprovision'
             }}</el-descriptions-item
             ><el-descriptions-item label="Katalog"
-              >{{ management.gaming.catalog.providers }} providers /
-              {{ management.gaming.catalog.games }} games</el-descriptions-item
+              >{{ formatNumber(management.gaming.catalog.providers) }} providers ·
+              {{ formatNumber(management.gaming.catalog.games) }} games</el-descriptions-item
             ><el-descriptions-item label="Game tenant aktif">{{
               management.gaming.catalog.enabled_games
             }}</el-descriptions-item
             ><el-descriptions-item label="Sinkronisasi katalog terakhir">{{
-              management.gaming.catalog.last_sync || 'Belum tersedia'
+              formatDateTime(management.gaming.catalog.last_sync)
             }}</el-descriptions-item></el-descriptions
           ></el-card
         >
@@ -160,7 +173,17 @@
       </el-tab-pane>
 
       <el-tab-pane label="Payment" name="payment">
-        <el-descriptions :column="2" border
+        <el-card class="status-section">
+          <div class="section-heading">
+            <div>
+              <span class="label">Provider Payment</span>
+              <h2>{{ management.payment.provider }}</h2>
+            </div>
+            <el-tag :type="readinessType(management.payment.configuration_state)">
+              {{ platformReadinessLabel(management.payment.configuration_state) }}
+            </el-tag>
+          </div>
+          <el-descriptions :column="2" border
           ><el-descriptions-item label="Provider">{{
             management.payment.provider
           }}</el-descriptions-item
@@ -179,10 +202,14 @@
           ><el-descriptions-item label="Secret Webhook">{{
             platformCredentialLabel(management.payment.webhook_secret)
           }}</el-descriptions-item
-          ><el-descriptions-item label="Callback URL" :span="2">{{
-            management.payment.callback_url || 'Belum dikonfigurasi'
-          }}</el-descriptions-item></el-descriptions
-        >
+           ><el-descriptions-item label="Callback URL" :span="2">{{
+             management.payment.callback_url || 'Belum dikonfigurasi'
+           }}</el-descriptions-item
+           ><el-descriptions-item label="Channels" :span="2">{{
+             management.payment.channels.length
+           }}</el-descriptions-item></el-descriptions
+         >
+        </el-card>
         <h3>Channel terkonfigurasi</h3
         ><el-table :data="management.payment.channels" border
           ><el-table-column prop="display_name" label="Channel" /><el-table-column
@@ -194,8 +221,9 @@
               >{{ row.deposit_enabled ? 'Deposit' : '' }}
               {{ row.withdrawal_enabled ? 'Withdrawal' : '' }}</template
             ></el-table-column
-          ><template #empty><el-empty description="Belum ada channel payment." /></template
-        ></el-table>
+          ><template #empty
+            ><div class="compact-empty">Belum ada channel payment.</div></template
+          ></el-table>
         <el-alert
           v-if="management.payment.channels.length"
           title="Kredensial hanya dapat ditulis dan tidak pernah ditampilkan setelah disimpan."
@@ -237,7 +265,34 @@
       </el-tab-pane>
 
       <el-tab-pane label="Gaming" name="gaming">
-        <el-descriptions :column="2" border
+        <div class="status-grid">
+          <el-card class="metric-card">
+            <span class="label">Platform Connection</span>
+            <el-tag :type="readinessType(management.gaming.platform_connectivity)">
+              {{ platformReadinessLabel(management.gaming.platform_connectivity) }}
+            </el-tag>
+          </el-card>
+          <el-card class="metric-card">
+            <span class="label">Provisioning</span>
+            <el-tag :type="readinessType(management.gaming.provisioning_status)">
+              {{ platformReadinessLabel(management.gaming.provisioning_status) }}
+            </el-tag>
+          </el-card>
+          <el-card class="metric-card">
+            <span class="label">Agent Status</span>
+            <el-tag :type="statusType(management.gaming.agent_status)">
+              {{ platformStatusLabel(management.gaming.agent_status) }}
+            </el-tag>
+          </el-card>
+          <el-card class="metric-card">
+            <span class="label">Merchant Credential</span>
+            <el-tag :type="readinessType(management.gaming.credential_state)">
+              {{ platformCredentialLabel(management.gaming.credential_state) }}
+            </el-tag>
+          </el-card>
+        </div>
+        <el-card class="status-section">
+          <el-descriptions :column="2" border
           ><el-descriptions-item label="Aggregator">{{
             management.gaming.aggregator
           }}</el-descriptions-item
@@ -259,39 +314,56 @@
           ><el-descriptions-item label="Versi kredensial">{{
             management.gaming.credential_version || 'Belum tersedia'
           }}</el-descriptions-item
-          ><el-descriptions-item label="Percobaan terakhir">{{
-            management.gaming.last_provisioning_attempt || 'Belum tersedia'
+          ><el-descriptions-item label="Percobaan terakhir" :title="management.gaming.last_provisioning_attempt || ''">{{
+            formatDateTime(management.gaming.last_provisioning_attempt)
           }}</el-descriptions-item
           ><el-descriptions-item
             v-if="management.gaming.last_error"
             label="Error terakhir"
             :span="2"
             >{{ management.gaming.last_error }}</el-descriptions-item
-          ></el-descriptions
-        >
-        <div class="tab-actions"
-          ><el-button @click="recoverProvisioning">Coba provisioning</el-button
-          ><el-button @click="checkGamingStatus">Periksa status Agent</el-button
-          ><el-button @click="syncCatalog">Sinkronkan katalog</el-button></div
+           ></el-descriptions
+         >
+        </el-card>
+         <div class="tab-actions gaming-actions"
+          ><el-button
+            :loading="gamingAction === 'provisioning'"
+            :disabled="gamingAction !== null"
+            @click="recoverProvisioning"
+            >Coba provisioning</el-button
+          ><el-button
+            :loading="gamingAction === 'status'"
+            :disabled="gamingAction !== null"
+            @click="checkGamingStatus"
+            >Periksa status Agent</el-button
+          ><el-button
+            type="primary"
+            :loading="gamingAction === 'catalog'"
+            :disabled="gamingAction !== null"
+            @click="syncCatalog"
+            >Sinkronkan katalog</el-button></div
         >
       </el-tab-pane>
 
       <el-tab-pane label="Katalog" name="catalog">
-        <div class="summary-grid"
-          ><el-card
-            ><span class="label">Provider</span
-            ><strong>{{ management.gaming.catalog.providers }}</strong></el-card
-          ><el-card
-            ><span class="label">Game</span
-            ><strong>{{ management.gaming.catalog.games }}</strong></el-card
-          ><el-card
-            ><span class="label">Proyeksi tenant</span
-            ><strong>{{ management.gaming.catalog.tenant_games }}</strong></el-card
-          ><el-card
-            ><span class="label">Aktif</span
-            ><strong>{{ management.gaming.catalog.enabled_games }}</strong></el-card
-          ></div
-        >
+        <div class="summary-grid">
+          <el-card class="metric-card">
+            <span class="label">Providers</span>
+            <strong class="metric-number">{{ formatNumber(management.gaming.catalog.providers) }}</strong>
+          </el-card>
+          <el-card class="metric-card">
+            <span class="label">Games</span>
+            <strong class="metric-number">{{ formatNumber(management.gaming.catalog.games) }}</strong>
+          </el-card>
+          <el-card class="metric-card">
+            <span class="label">Tenant Projection</span>
+            <strong class="metric-number">{{ formatNumber(management.gaming.catalog.tenant_games) }}</strong>
+          </el-card>
+          <el-card class="metric-card">
+            <span class="label">Enabled</span>
+            <strong class="metric-number">{{ formatNumber(management.gaming.catalog.enabled_games) }}</strong>
+          </el-card>
+        </div>
         <el-alert
           title="Sinkronisasi katalog hanya membaca data dan tidak mengaktifkan game otomatis."
           type="info"
@@ -300,28 +372,36 @@
       </el-tab-pane>
 
       <el-tab-pane label="Kesehatan / Audit" name="health">
-        <el-descriptions :column="2" border
-          ><el-descriptions-item label="Tenant aktif">{{
-            management.health.tenant_active ? 'Ya' : 'Tidak'
-          }}</el-descriptions-item
-          ><el-descriptions-item label="Domain aktif">{{
-            management.health.active_domains
-          }}</el-descriptions-item
-          ><el-descriptions-item label="Job gagal">{{
-            management.health.failed_jobs ?? 'Tidak tersedia'
-          }}</el-descriptions-item
-          ><el-descriptions-item label="Job pending">{{
-            management.health.pending_jobs ?? 'Tidak tersedia'
-          }}</el-descriptions-item></el-descriptions
-        >
+        <div class="summary-grid health-grid">
+          <el-card class="metric-card">
+            <span class="label">Tenant aktif</span>
+            <strong class="metric-value">{{ management.health.tenant_active ? 'Ya' : 'Tidak' }}</strong>
+          </el-card>
+          <el-card class="metric-card">
+            <span class="label">Domain aktif</span>
+            <strong class="metric-number">{{ management.health.active_domains }}</strong>
+          </el-card>
+          <el-card class="metric-card">
+            <span class="label">Job gagal</span>
+            <strong class="metric-number">{{ management.health.failed_jobs ?? '–' }}</strong>
+          </el-card>
+          <el-card class="metric-card">
+            <span class="label">Job pending</span>
+            <strong class="metric-number">{{ management.health.pending_jobs ?? '–' }}</strong>
+          </el-card>
+        </div>
         <h3>Aksi platform terbaru</h3
-        ><el-table :data="management.audit" border
-          ><el-table-column prop="created_at" label="Time" min-width="180" /><el-table-column
+         ><el-table :data="management.audit" border
+           ><el-table-column label="Waktu" min-width="180"
+             ><template #default="{ row }"
+               ><span :title="row.created_at || ''">{{ formatDateTime(row.created_at) }}</span></template
+             ></el-table-column
+           ><el-table-column
             prop="action"
-            label="Action"
-            min-width="260" /><el-table-column
-            prop="subject_type"
-            label="Subject" /><el-table-column prop="subject_id" label="ID" /><template #empty
+             label="Aksi"
+             min-width="260" /><el-table-column
+             prop="subject_type"
+             label="Subjek" /><el-table-column prop="subject_id" label="ID" /><template #empty
             ><el-empty description="Belum ada aksi platform." /></template
         ></el-table>
       </el-tab-pane>
@@ -402,6 +482,7 @@ const errorMessage = ref('')
 const activeTab = ref('overview')
 const savingGeneral = ref(false)
 const savingPayment = ref(false)
+const gamingAction = ref<'provisioning' | 'status' | 'catalog' | null>(null)
 const domainVisible = ref(false)
 const adminVisible = ref(false)
 const resetVisible = ref(false)
@@ -434,6 +515,21 @@ const readinessType = (value?: string) =>
     : ['error', 'failed', 'recovery_required'].includes(value || '')
       ? 'danger'
       : 'warning'
+const statusType = (value?: string) => (value === 'active' ? 'success' : 'warning')
+const formatNumber = (value: number) => new Intl.NumberFormat('id-ID').format(value)
+const formatDateTime = (value: string | null) => {
+  if (!value) return 'Belum tersedia'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).format(date)
+}
 
 const load = async () => {
   loading.value = true
@@ -525,18 +621,34 @@ const savePayment = async () => {
   }
 }
 const recoverProvisioning = async () => {
-  await recoverPlatformGamingProvisioning(tenantId)
-  await load()
-  ElMessage.success('Provisioning retry queued')
+  gamingAction.value = 'provisioning'
+  try {
+    await recoverPlatformGamingProvisioning(tenantId)
+    await load()
+    ElMessage.success('Provisioning retry queued')
+  } finally {
+    gamingAction.value = null
+  }
 }
 const checkGamingStatus = async () => {
-  await checkPlatformGamingStatus(tenantId)
-  await load()
+  gamingAction.value = 'status'
+  try {
+    await checkPlatformGamingStatus(tenantId)
+    await load()
+    ElMessage.success('Status Agent diperbarui')
+  } finally {
+    gamingAction.value = null
+  }
 }
 const syncCatalog = async () => {
-  await syncPlatformGamingCatalog(tenantId)
-  await load()
-  ElMessage.success('Permintaan sinkronisasi katalog dikirim')
+  gamingAction.value = 'catalog'
+  try {
+    await syncPlatformGamingCatalog(tenantId)
+    await load()
+    ElMessage.success('Sinkronisasi katalog selesai')
+  } finally {
+    gamingAction.value = null
+  }
 }
 
 onMounted(load)
@@ -545,22 +657,18 @@ onMounted(load)
 <style scoped>
 .tenant-detail {
   min-height: 100%;
-  padding: 28px;
+  padding: 24px;
   background: #f4f7fb;
 }
 .tenant-detail__header,
 .tenant-detail__tabs,
 .tenant-detail__alert {
-  max-width: 1400px;
+  max-width: 1360px;
   margin-left: auto;
   margin-right: auto;
 }
 .tenant-detail__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
 }
 .tenant-detail__eyebrow {
   margin: 12px 0 6px;
@@ -579,16 +687,57 @@ h1 {
   margin: 8px 0 0;
   color: #667085;
 }
-.summary-grid {
+.tenant-detail__title-row,
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.tenant-detail__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 14px;
+  color: #667085;
+  font-size: 13px;
+}
+.tenant-detail__meta span:not(:last-child)::after {
+  margin-left: 16px;
+  color: #c5ccd8;
+  content: '·';
+}
+.tenant-detail__tabs :deep(.el-tabs__header) {
+  margin-bottom: 20px;
+}
+.tenant-detail__tabs :deep(.el-tabs__item) {
+  padding: 0 18px;
+}
+.summary-grid,
+.status-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
   margin-bottom: 18px;
 }
-.summary-grid .el-card {
+.metric-card :deep(.el-card__body) {
   display: flex;
+  min-height: 76px;
   flex-direction: column;
-  gap: 8px;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+}
+.metric-value {
+  color: #172033;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.metric-number {
+  color: #172033;
+  font-size: 28px;
+  line-height: 1;
 }
 .label {
   color: var(--el-text-color-secondary);
@@ -597,7 +746,27 @@ h1 {
 }
 .section-card,
 .section-alert,
+.status-section,
 h3 {
+  margin-top: 18px;
+}
+.status-section :deep(.el-card__body) {
+  padding: 18px;
+}
+.section-heading {
+  margin-bottom: 16px;
+}
+.section-heading h2 {
+  margin: 4px 0 0;
+  color: #172033;
+  font-size: 22px;
+}
+.compact-empty {
+  padding: 20px;
+  color: var(--el-text-color-secondary);
+  text-align: center;
+}
+.gaming-actions {
   margin-top: 18px;
 }
 .form-grid {
@@ -617,10 +786,14 @@ h3 {
     padding: 18px 12px;
   }
   .summary-grid,
+  .status-grid,
   .form-grid {
     grid-template-columns: 1fr;
   }
-  .tenant-detail__header {
+  .tenant-detail__header,
+  .tenant-detail__title-row,
+  .section-heading {
+    align-items: flex-start;
     flex-direction: column;
   }
 }
