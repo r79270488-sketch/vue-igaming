@@ -12,6 +12,7 @@ import { createRouteLocation, resolveDynamicPath } from '@/utils/routeParams'
 import { isHeaderNavLayout, isHorizontalMenuLayout, isTwoColumnLayout } from '@/utils/layout'
 import { cloneDeep } from 'lodash-es'
 import {
+  canonicalMenuTargetPath,
   findRouteByPath,
   getRootMenuActivePath,
   getRootMenuRoute,
@@ -397,9 +398,16 @@ export default defineComponent({
             : index
 
         if (targetPath) {
-          const targetRouteInfo = findRouteByPath(permissionStore.getRouters, targetPath)
+          const canonicalTargetPath = canonicalMenuTargetPath(
+            permissionStore.getRouters,
+            targetPath
+          )
+          const targetRouteInfo = findRouteByPath(
+            permissionStore.getRouters,
+            canonicalTargetPath
+          )
           const targetLocation = createRouteLocation(
-            targetPath,
+            canonicalTargetPath,
             targetRouteInfo?.route.meta,
             targetRouteInfo?.route.name
           )
@@ -621,6 +629,11 @@ $prefix-cls: #{$namespace}-menu;
       & > .#{$elNamespace}-menu-item.is-active {
         background-color: var(--left-menu-bg-active-color) !important;
       }
+    }
+
+    .#{$elNamespace}-menu:not(.#{$elNamespace}-menu--collapse) .#{$prefix-cls}__title {
+      overflow: visible;
+      text-overflow: clip;
     }
 
     // 设置子菜单的背景颜色

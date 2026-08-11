@@ -7,6 +7,7 @@ import {
 import {
   canonicalMenuTargetPath,
   findRouteByPath,
+  getRootMenuActivePath,
   resolveMenuPath
 } from '@/layout/components/Menu/src/menuRoute'
 import type { NavigationItem } from '@/api/admin/types'
@@ -415,6 +416,67 @@ describe('Tenant admin navigation rendering', () => {
     )
     expect(canonicalMenuTargetPath(routes, '/admin/gaming/overview')).not.toContain(
       '/admin/gaming/admin/gaming'
+    )
+  })
+
+  it.each([
+    ['/admin/payments/overview', 'payments.overview'],
+    ['/admin/payments/providers', 'payments.providers'],
+    ['/admin/payments/channels', 'payments.channels'],
+    ['/admin/payments/deposits', 'payments.deposits'],
+    ['/admin/payments/withdrawals', 'payments.withdrawals'],
+    ['/admin/gaming/overview', 'gaming.overview'],
+    ['/admin/gaming/topups', 'gaming.topups'],
+    ['/admin/gaming/providers', 'gaming.providers'],
+    ['/admin/gaming/transfers', 'gaming.transfers'],
+    ['/admin/gaming/transactions', 'gaming.transactions'],
+    ['/admin/gaming/rewards', 'gaming.rewards'],
+    ['/admin/gaming/timeline', 'gaming.timeline']
+  ])('uses the absolute canonical click target for %s', (path, name) => {
+    const routes = convertNavigationToRoutes(fullTree, '/admin')
+    const route = findRouteByPath(routes, path)
+
+    expect(route?.route.name).toBe(name)
+    expect(canonicalMenuTargetPath(routes, path)).toBe(path)
+    expect(canonicalMenuTargetPath(routes, path)).not.toContain(`${path}/admin`)
+  })
+
+  it('keeps only the selected child active while its parent remains expanded', () => {
+    const routes = convertNavigationToRoutes(fullTree, '/admin')
+    const selectedPath = '/admin/gaming/timeline'
+    const gaming = routes.find((route) => route.name === 'gaming')
+
+    expect(gaming?.children?.map((child) => child.path === selectedPath)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ])
+    expect(getRootMenuActivePath(routes, selectedPath)).toBe('/admin/gaming')
+    expect(gaming?.children?.every((child) => child.path.startsWith('/admin/gaming/'))).toBe(true)
+  })
+
+  it('preserves readable labels and a clickable menu item target', () => {
+    const routes = convertNavigationToRoutes(fullTree, '/admin')
+    const labels = routes
+      .flatMap((route) => route.children || [])
+      .filter((route) => route.name?.toString().startsWith('gaming.'))
+      .map((route) => route.meta?.title)
+
+    expect(labels).toEqual([
+      'Overview',
+      'Gaming Coin Topups',
+      'Providers & Games',
+      'Transfers',
+      'Transactions',
+      'Rewards',
+      'Financial Timeline'
+    ])
+    expect(findRouteByPath(routes, '/admin/gaming/overview')?.fullPath).toBe(
+      '/admin/gaming/overview'
     )
   })
 })
