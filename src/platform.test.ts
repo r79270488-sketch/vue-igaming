@@ -140,9 +140,10 @@ describe('Platform Admin frontend contracts', () => {
 
     expect(mocks.put).toHaveBeenCalledWith({
       url: '/platform/tenants/1/payment/configuration',
+      headersType: 'application/json',
       data: expect.objectContaining({
         provider_code: 'ownpay',
-        callback_alias: expect.stringMatching(/^[A-Za-z0-9._:-]+$/),
+        callback_alias: 'tenant-1-ownpay',
         credentials: {
           api_key: 'write-only-api-key',
           gateway: 'gspay',

@@ -44,7 +44,33 @@ export const checkPlatformGamingStatus = (tenantId: number) =>
 export const syncPlatformGamingCatalog = (tenantId: number) =>
   request.post({ url: `/platform/tenants/${tenantId}/gaming/catalog/sync` })
 
-export const configurePlatformPayment = (tenantId: number, data: Record<string, unknown>) =>
-  request.put({ url: `/platform/tenants/${tenantId}/payment/configuration`, data })
+export interface PlatformPaymentConfigurationPayload {
+  channel_id: string
+  provider_code: 'ownpay'
+  credential_key_version?: string
+  callback_alias: string
+  credentials: {
+    api_key: string
+    gateway: 'gspay'
+    webhook_secret: string
+  }
+}
+
+export const configurePlatformPayment = (
+  tenantId: number,
+  data: PlatformPaymentConfigurationPayload
+) =>
+  request.put({
+    url: `/platform/tenants/${tenantId}/payment/configuration`,
+    headersType: 'application/json',
+    data: {
+      ...data,
+      credentials: {
+        api_key: data.credentials.api_key,
+        gateway: data.credentials.gateway,
+        webhook_secret: data.credentials.webhook_secret
+      }
+    }
+  })
 export const togglePlatformPaymentChannel = (tenantId: number, channelId: string, enabled: boolean) =>
   request.post({ url: `/platform/tenants/${tenantId}/payment/channels/${channelId}/${enabled ? 'enable' : 'disable'}`, data: {} })
