@@ -46,3 +46,5 @@ export const syncPlatformGamingCatalog = (tenantId: number) =>
 
 export const configurePlatformPayment = (tenantId: number, data: Record<string, unknown>) =>
   request.put({ url: `/platform/tenants/${tenantId}/payment/configuration`, data })
+export const togglePlatformPaymentChannel = (tenantId: number, channelId: string, enabled: boolean) =>
+  request.post({ url: `/platform/tenants/${tenantId}/payment/channels/${channelId}/${enabled ? 'enable' : 'disable'}`, data: {} })

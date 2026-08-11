@@ -221,9 +221,9 @@
             ><template #default="{ row }"
               >{{ row.deposit_enabled ? 'Deposit' : '' }}
               {{ row.withdrawal_enabled ? 'Withdrawal' : '' }}</template
-            ></el-table-column
-          ><template #empty
-            ><div class="compact-empty">Belum ada channel payment.</div></template
+             ></el-table-column><el-table-column label="Aksi" width="110"><template #default="{ row }"><el-button link type="primary" @click="togglePaymentChannel(row)">{{ row.status === 'active' ? 'Disable' : 'Enable' }}</el-button></template></el-table-column
+           ><template #empty
+             ><div class="compact-empty">Belum ada channel payment.</div></template
           ></el-table>
         <el-alert
           v-if="management.payment.channels.length"
@@ -242,7 +242,7 @@
                 v-for="channel in management.payment.channels"
                 :key="channel.id"
                 :label="channel.display_name"
-                :value="channel.id" /></el-select></el-form-item
+                 :value="channel.id" /><el-option v-if="!management.payment.channels.length" label="QRIS" value="QRIS" /><el-option v-if="!management.payment.channels.length" label="DANA" value="DANA" /></el-select></el-form-item
           ><el-form-item label="Alias callback"
             ><el-input v-model="paymentForm.callback_alias" /></el-form-item
           ><el-form-item label="API key OwnPay"
@@ -458,6 +458,7 @@ import {
   getPlatformTenantManagement,
   recoverPlatformGamingProvisioning,
   syncPlatformGamingCatalog,
+  togglePlatformPaymentChannel,
   updatePlatformTenant,
   updatePlatformTenantAdmin,
   updatePlatformTenantDomain
@@ -538,7 +539,7 @@ const load = async () => {
   try {
     management.value = (await getPlatformTenantManagement(tenantId)).data
     Object.assign(generalForm, management.value.tenant)
-     paymentForm.channel_id = management.value.payment.channels[0]?.id || crypto.randomUUID()
+     paymentForm.channel_id = management.value.payment.channels[0]?.id || 'QRIS'
     paymentForm.callback_alias = management.value.payment.callback_alias || ''
   } catch {
     errorMessage.value = 'Unable to load tenant management data.'
@@ -598,6 +599,11 @@ const resetAdmin = async () => {
   resetForm.password = ''
   await load()
   ElMessage.success('Password reset')
+}
+const togglePaymentChannel = async (channel: { id: string; status: string }) => {
+  await togglePlatformPaymentChannel(tenantId, channel.id, channel.status !== 'active')
+  await load()
+  ElMessage.success('Payment channel status updated')
 }
 const savePayment = async () => {
   savingPayment.value = true
