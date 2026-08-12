@@ -24,7 +24,7 @@
            <el-table-column prop="delivery_state" label="Delivery Status" width="150" />
            <el-table-column label="Action" width="150">
              <template #default="{ row }">
-               <el-button v-if="row.payment_state === 'awaiting_payment' && row.payment_order?.payment_instruction?.checkout_url" type="primary" link @click="openPayment(row)">Bayar Sekarang</el-button>
+                <el-button v-if="row.payment_state === 'awaiting_payment' && paymentUrl(row)" type="primary" link @click="openPayment(row)">Bayar Sekarang</el-button>
              </template>
            </el-table-column>
            <el-table-column prop="paid_at" label="Paid At" min-width="180" />
@@ -66,7 +66,7 @@
            <el-descriptions-item label="Coin Amount">{{ selectedPayment.coin_amount }} {{ selectedPayment.coin_currency }}</el-descriptions-item>
            <el-descriptions-item label="Payment Reference">{{ selectedPayment.payment_order?.provider_payment_reference || selectedPayment.payment_order?.id }}</el-descriptions-item>
          </el-descriptions>
-         <el-button v-if="selectedPayment?.payment_order?.payment_instruction?.checkout_url" type="primary" @click="openCheckout(selectedPayment.payment_order.payment_instruction.checkout_url)">Buka Halaman Pembayaran</el-button>
+          <el-button v-if="selectedPayment && paymentUrl(selectedPayment)" type="primary" @click="openCheckout(paymentUrl(selectedPayment))">Bayar Sekarang</el-button>
        </el-dialog>
        <el-dialog v-model="topupVisible" title="Topup Gaming Coin" width="520px"><el-form label-position="top"><el-form-item label="Payment Amount"><el-input v-model="topupAmount" placeholder="200000.00" /></el-form-item><el-alert title="Minimum Rp200.000 menghasilkan 1.000.000 Gaming Coin. Rate 1 : 5." type="info" :closable="false" /><p v-if="quote" class="quote">Payment: {{ quote.payment }} · Gaming Coin: {{ quote.coins }}</p></el-form><template #footer><el-button @click="topupVisible = false">Cancel</el-button><el-button type="primary" :loading="topupLoading" @click="createTopup">Create payment</el-button></template></el-dialog>
     </el-card>
@@ -116,6 +116,11 @@ const statusType = (status?: string) =>
       ? 'warning'
       : 'info'
 
+const paymentUrl = (row: GamingRow): string | undefined => {
+  const instruction = row.payment_order?.payment_instruction
+  return instruction?.url || instruction?.checkout_url
+}
+
 const openPayment = (row: GamingRow) => {
   selectedPayment.value = row
   paymentVisible.value = true
@@ -138,7 +143,7 @@ const createTopup = async () => {
      const funding = created.data
      for (let attempt = 0; attempt < 30; attempt += 1) {
        const currentFunding = (await getGamingTopup(funding.id)).data
-       const url = currentFunding.payment_order?.payment_instruction?.checkout_url
+        const url = paymentUrl(currentFunding)
        if (url) {
          window.location.assign(url)
          return

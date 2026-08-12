@@ -34,7 +34,7 @@ export interface GamingRow {
     provider_order_reference?: string | null
     provider_payment_reference?: string | null
     provider_status?: string | null
-    payment_instruction?: { type: string; qr_string?: string; checkout_url?: string; expires_at?: string } | null
+    payment_instruction?: { type: string; channel?: string; qr_string?: string; url?: string; checkout_url?: string; expires_at?: string } | null
   } | null
 }
 
